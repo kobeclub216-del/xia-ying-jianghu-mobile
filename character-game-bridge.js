@@ -3,7 +3,7 @@
 'use strict';
 function validateProgress(p,game){
  if(!p||typeof p!=='object'||!game||typeof game.savedStage!=='function')return false;
- if(typeof p.playerName!=='string'||!['劍俠','遊俠','武者'].includes(p.playerJob)||![1,2,3].includes(p.mapId))return false;
+ if(typeof p.playerName!=='string'||!['劍俠','遊俠','武者'].includes(p.playerJob)||![1,2,3,4,5].includes(p.mapId))return false;
  if(!['x','y','hp','max','face'].every(k=>Number.isFinite(p.player?.[k])))return false;
  if(!Array.isArray(p.inventory)||!Array.isArray(p.enemies)||!p.enemies.every(e=>['x','y','hp','max'].every(k=>Number.isFinite(e?.[k]))))return false;
  if(!['strength','vitality','agility','inner'].every(k=>Number.isFinite(p.stats?.[k])))return false;

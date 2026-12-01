@@ -225,11 +225,17 @@ function startStage(next){stage=next;playerHurtT=0;wolfDash=null;classDodgeMove=
   fx.push({x:W/2,y:170,t:1.15,max:1.15,map:true,name:stageLabel()});
   if(stage===chapterStages.length)spawnBoss();
 }
-function retry(){if(mapId===3){p.hp=p.max;enterVillage()}else if(isHuntingMap(mapId)){p.hp=p.max;invuln=1;enterHuntingMap(mapId)}else startStage(stage)}
+function retry(){if(mapId===3){p.hp=p.max;enterVillage()}else if(isHuntingMap(mapId)){p.hp=p.max;invuln=1;captureRegion();enterHuntingMap(mapId)}else startStage(stage)}
+let regionStates={};
+function copyRegion(value){return JSON.parse(JSON.stringify(value))}
+function validRegionDrops(drops){return Array.isArray(drops)?drops.filter(d=>d&&!d.picked&&Object.hasOwn(itemData,d.name)&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&validQuality(d.quality)):[]}
+function captureRegion(){if(isHuntingMap(mapId))regionStates[mapId]=copyRegion({enemies,groundDrops});}
+function restoreRegions(raw){const result={};for(const id of [2,4,5]){const a=raw?.[id];if(!a||!Array.isArray(a.enemies)||!a.enemies.length||!a.enemies.every(e=>e&&Object.hasOwn(monsterCatalog,e.monsterId)&&['x','y','spawnX','spawnY','hp','max','monsterLevel','cd','down','hit'].every(k=>Number.isFinite(e[k]))&&e.max>0))continue;result[id]=copyRegion({enemies:a.enemies,groundDrops:validRegionDrops(a.groundDrops)})}return result}
+function loadRegion(id){const a=regionStates[id];return a?copyRegion(a):{enemies:makeHuntingArea(id),groundDrops:[]}}
 function enterMap2(){enterHuntingMap(2)}
-function enterHuntingMap(id){if(!isHuntingMap(id))return;playerHurtT=0;wolfDash=null;classDodgeMove=null;mapId=id;win=false;gameOver=false;loot=null;groundDrops=[];bossSpawned=false;bossDefeated=false;fx=[];projectiles=[];rapidBurst=null;enemies=makeHuntingArea(id);p.x=260;p.y=410;p.face=1;p.attT=p.dodgeT=0;resetJoy();fx.push({x:W/2,y:170,t:1.4,max:1.4,map:true,name:worldMaps[id].name})}
+function enterHuntingMap(id){if(!isHuntingMap(id))return;playerHurtT=0;wolfDash=null;classDodgeMove=null;mapId=id;win=false;gameOver=false;loot=null;groundDrops=[];bossSpawned=false;bossDefeated=false;fx=[];projectiles=[];rapidBurst=null;const region=loadRegion(id);enemies=region.enemies;groundDrops=region.groundDrops;p.x=260;p.y=410;p.face=1;p.attT=p.dodgeT=0;resetJoy();fx.push({x:W/2,y:170,t:1.4,max:1.4,map:true,name:worldMaps[id].name})}
 function enterVillage(){mapId=3;win=gameOver=false;enemies=[];loot=null;groundDrops=[];projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;p.x=1120;p.y=410;p.attT=p.dodgeT=0;resetJoy()}
-function travelWorld(portal){if(!portal)return false;if(portal.to===3)enterVillage();else if(isHuntingMap(portal.to))enterHuntingMap(portal.to);else return false;p.x=portal.arrivalX;p.y=portal.arrivalY;return true}
+function travelWorld(portal){if(!portal||!worldMaps[mapId]?.portals?.includes(portal))return false;captureRegion();finishRapidCast();if(portal.to===3)enterVillage();else if(isHuntingMap(portal.to))enterHuntingMap(portal.to);else return false;p.x=portal.arrivalX;p.y=portal.arrivalY;return true}
 function drawWorldPortals(){for(const a of worldMaps[mapId]?.portals||[]){ctx.save();ctx.textAlign='center';ctx.strokeStyle='#e7c477';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(a.x,a.y+20,30,13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff1bb';ctx.font='bold 18px sans-serif';ctx.fillText(a.label,a.x,a.y-28);ctx.restore()}}
 const combatMenuIcons=[
   {id:'character',x:928,label:'返回角色'},
@@ -368,7 +374,7 @@ function update(dt){if(inventory.length)normalizeEquippedWeapon();if(win||gameOv
       if(enemy.hp>0)keepOnRoad(enemy,enemy.boss?52:43,55,1225);
     }
   }
-  if(mapId!==1&&p.hp>0&&(Math.abs(joy.dx)>.12||Math.abs(joy.dy)>.12)){const portal=worldPortal(mapId,p.x,p.y);if(portal){travelWorld(portal);return}}pickupGroundDrops();if(loot&&!loot.picked&&dist(p,loot)<55){const acquired=createItem(loot.name,loot.quality);if(acquired){loot.picked=true;score+=(loot.boss??bossDefeated)?75:25;fx.push({x:p.x,y:p.y,t:.8,max:.8,pick:true,name:loot.name})}else{bagNotice='背包已滿，請卸下並丟棄不需要的裝備'}}if(p.hp<=0){finishRapidCast();wolfDash=null;p.hp=0;gameOver=true;resetJoy()}if(mapId===1&&!gameOver&&bossDefeated&&loot?.picked){
+  if(mapId!==1&&p.hp>0&&p.dodgeT<=0&&(Math.abs(joy.dx)>.12||Math.abs(joy.dy)>.12)){const portal=worldPortal(mapId,p.x,p.y);if(portal){travelWorld(portal);return}}pickupGroundDrops();if(loot&&!loot.picked&&dist(p,loot)<55){const acquired=createItem(loot.name,loot.quality);if(acquired){loot.picked=true;score+=(loot.boss??bossDefeated)?75:25;fx.push({x:p.x,y:p.y,t:.8,max:.8,pick:true,name:loot.name})}else{bagNotice='背包已滿，請卸下並丟棄不需要的裝備'}}if(p.hp<=0){finishRapidCast();wolfDash=null;p.hp=0;gameOver=true;resetJoy()}if(mapId===1&&!gameOver&&bossDefeated&&loot?.picked){
   finishRapidCast();win=true;resetJoy();
 }else if(stageExitOpen()&&p.x>=stageExit.x&&Math.abs(p.y-stageExit.y)<=stageExit.halfHeight&&joy.dx>.12){
   startStage(stage+1);
@@ -1336,7 +1342,7 @@ drawCombatHUD();if(win){ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);ctx.fillStyl
 /* A4-59-J: always initialize a new character from clean game defaults. */
 function resetA459NewCharacter(name,job){
  if(!jobProfiles[job])throw Error('職業不正確');
- playerName=name;playerJob=job;
+ playerName=name;playerJob=job;regionStates={};
  level=1;exp=0;stats={strength:10,vitality:10,agility:10,inner:10};
  statPoints=0;martialPoints=0;score=0;
  swordPath={yude:1,peidao:0,qidi:0};equippedSword='yude';
@@ -1364,7 +1370,7 @@ window.jianghuGame = {
   level,exp,stats,statPoints,martialPoints,inventory,equipped,gear:{...gear},itemQuality:JSON.parse(JSON.stringify(itemQuality)),itemInstances:{...itemInstances},nextItemId,
   swordPath,bowPath,spearPath,lightPath,martialGrowth,
   equippedSword,equippedBow,equippedSpear,equippedLight,martialTab,
-  mapId,stage,score,enemies,loot,groundDrops,win,gameOver,bossSpawned,bossDefeated
+  mapId,stage,score,enemies,loot,groundDrops,regionStates:copyRegion(regionStates),win,gameOver,bossSpawned,bossDefeated
  }; },
  savedStage(save) {
   if (Number.isInteger(save.stage) && chapterStages[save.stage - 1]) return save.stage;
@@ -1384,7 +1390,7 @@ window.jianghuGame = {
    inventory,equipped,swordPath,bowPath,spearPath,lightPath,
    equippedSword,equippedBow,equippedSpear,equippedLight,martialTab,
    mapId,stage,score,enemies,loot,win,gameOver,bossSpawned,bossDefeated}=save);
-  groundDrops=Array.isArray(save.groundDrops)?save.groundDrops.filter(d=>d&&!d.picked&&Object.hasOwn(itemData,d.name)&&Number.isFinite(d.x)&&Number.isFinite(d.y)):[];if(isHuntingMap(mapId)&&!enemies.length)enemies=makeHuntingArea(mapId);bagOpen=statsOpen=martialOpen=false;combatMenuExpanded=false;bagNotice='';resetJoy();projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;playerHurtT=0;Object.assign(p,save.player);restoreInventory(save);pendingDiscard=null;if(loot&&!loot.picked&&validQuality(loot.quality)){loot={...loot,name:namedDrop(loot.name,Math.max(itemData[loot.name]?.tier||0,loot.quality.tier))};loot.quality={...loot.quality,tier:itemData[loot.name]?.tier||0}}bagPage=0;
+  regionStates=restoreRegions(save.regionStates);groundDrops=validRegionDrops(save.groundDrops);if(isHuntingMap(mapId)&&!enemies.length)enemies=makeHuntingArea(mapId);bagOpen=statsOpen=martialOpen=false;combatMenuExpanded=false;bagNotice='';resetJoy();projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;playerHurtT=0;Object.assign(p,save.player);restoreInventory(save);pendingDiscard=null;if(loot&&!loot.picked&&validQuality(loot.quality)){loot={...loot,name:namedDrop(loot.name,Math.max(itemData[loot.name]?.tier||0,loot.quality.tier))};loot.quality={...loot.quality,tier:itemData[loot.name]?.tier||0}}bagPage=0;
   for(const key of Object.keys(martialGrowth)) {
    if(save.martialGrowth?.[key])Object.assign(martialGrowth[key],save.martialGrowth[key]);
   }

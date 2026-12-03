@@ -58,7 +58,7 @@ for(const [name,slot,def,tier,set] of [['赤松戰衣','身體',6,3,'pine'],['�
 itemData['赤松護腕'].set='pine';itemData['斷崖戰衣'].set='cliff';for(const name of Object.values(cliffWeapons))itemData[name].set='cliff';
 function regionalCount(set,weapon=equipped,armor=gear){return new Set([weapon,...Object.values(armor)].filter(id=>inventory.includes(id)&&itemDef(id)?.set===set)).size}
 function regionalBonus(key,weapon=equipped,armor=gear){const pine=regionalCount('pine',weapon,armor),cliff=regionalCount('cliff',weapon,armor);return key==='crit'&&pine>=2?5:key==='leech'&&pine>=3?3:key==='guard'&&cliff>=2?5:key==='atk'&&cliff>=4?8:0}
-itemData['銀狼之墜']={slot:'項鍊',def:5,tier:3,color:'#c395ff'};
+itemData['銀狼之墜']={slot:'頸部',def:5,tier:3,color:'#c395ff'};
 itemData['玄甲之戒']={slot:'戒指',def:7,tier:4,color:'#ffc35c'};
 function rareVariant(id,random=Math.random){return id==='pineWolf'&&random()<.05?'rarePine':id==='cliffGuard'&&random()<.05?'rareCliff':id}
 function rareBase(id){return id==='rarePine'?'pineWolf':id==='rareCliff'?'cliffGuard':id}

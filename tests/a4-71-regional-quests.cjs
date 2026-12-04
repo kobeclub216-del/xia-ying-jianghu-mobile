@@ -28,4 +28,36 @@ for(const [id,map,mob,boss,checks,count] of [['pineRegion',6,'raider',null,[],20
  check(id+' no repeat','silver===questRewards['+q+'].silver&&forgeOre===questRewards['+q+'].ore');
 }
 check('legacy save','restoreQuests({patrol:{progress:3,claimed:true}}).patrol.claimed===true');
+
+// A4-72: deterministic clock, daily bounties and reputation milestones.
+const run=x=>vm.runInContext(x,ctx);
+run('let fakeNow=Date.UTC(2026,11,4,15,59); Date.now=()=>fakeNow; questStates={}; bountyLastDay=""; bountyReputation=0; forgeOre=0; silver=0; exp=0');
+check('daily accept','acceptQuest("dailyPine","traveler")');
+run('for(let i=0;i<12;i++)questEvent("kill","raider",6);claimQuest("dailyPine","traveler")');
+check('daily reward and reputation','bountyReputation===5&&silver===100&&forgeOre===3');
+run('claimQuest("dailyPine","traveler")');
+check('daily no repeat','bountyReputation===5&&silver===100');
+run('questStates=restoreQuests(JSON.parse(JSON.stringify(questStates)))');
+check('daily restore','questStates.dailyPine.claimed&&questStates.dailyPine.day==="2026-12-04"');
+run('fakeNow+=60000;refreshDailyQuests()');
+check('Taiwan midnight rollover','!questStates.dailyPine&&bountyLastDay==="2026-12-05"');
+check('next day accept','acceptQuest("dailyPine","traveler")');
+run('fakeNow-=86400000;refreshDailyQuests()');
+check('clock rollback protection','questStates.dailyPine.day==="2026-12-05"&&bountyDay()==="2026-12-05"');
+check('elite accept','acceptQuest("dailyElitePine","traveler")');
+run('questEvent("kill","raider",6);questEvent("kill","marksman",7)');
+check('elite exact target and map','questStates.dailyElitePine.progress===0');
+run('for(let i=0;i<5;i++)questEvent("kill","marksman",6);claimQuest("dailyElitePine","traveler")');
+check('elite reputation','bountyReputation===15');
+check('boss accept','acceptQuest("dailyBossCliff","traveler")');
+run('questEvent("kill","sentinel",7)');
+check('boss exact target','questStates.dailyBossCliff.progress===0');
+run('questEvent("kill","cliffBoss",7);claimQuest("dailyBossCliff","traveler")');
+check('boss reputation','bountyReputation===35');
+check('milestone accept','acceptQuest("rep100","traveler")');
+check('milestone locked','!questReady(questCatalog.find(q=>q.id==="rep100"),questStates.rep100)');
+run('bountyReputation=100;claimQuest("rep100","traveler")');
+check('milestone reward','questStates.rep100.claimed&&bountyReputation===100&&bountyRank()==="小有名氣"');
+run('const beforeSilver=silver;claimQuest("rep100","traveler");fakeNow+=3*86400000;refreshDailyQuests()');
+check('milestone permanent and no repeat','questStates.rep100.claimed&&silver===beforeSilver');
 console.log(passed+' checks passed');

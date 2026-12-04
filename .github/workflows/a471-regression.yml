@@ -1,0 +1,17 @@
+name: A4-71 regression
+on:
+  push:
+    branches: [a4-59-character-system]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regional-quests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check a4-59-game-runtime.js
+      - run: node tests/a4-71-regional-quests.cjs

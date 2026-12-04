@@ -60,4 +60,14 @@ run('bountyReputation=100;claimQuest("rep100","traveler")');
 check('milestone reward','questStates.rep100.claimed&&bountyReputation===100&&bountyRank()==="小有名氣"');
 run('const beforeSilver=silver;claimQuest("rep100","traveler");fakeNow+=3*86400000;refreshDailyQuests()');
 check('milestone permanent and no repeat','questStates.rep100.claimed&&silver===beforeSilver');
+
+// Execute actual runtime functions with isolated dependencies.
+const combat=vm.createContext({});
+const line=name=>{const m=source.split('\n').find(l=>l.startsWith('function '+name+'('));assert(m,name);return m};
+vm.runInContext(line('rollQuality')+'\n'+line('regionalCount')+'\n'+line('regionalBonus')+'\n'+line('combatCrit')+`
+let equipped='w',gear={a:'a',b:'b',c:'c'},inventory=['w','a','b','c'],set='moon';
+function itemDef(){return {set}} function specialTotal(){return 8}
+`,combat);
+for(const [n,t] of [[0,0],[.799,0],[.8,1],[.95,2],[.98,3],[.995,4],[.999,5]]){assert.equal(vm.runInContext('rollQuality(()=>'+n+').tier',combat),t);passed++}
+for(const [expr,want] of [['regionalCount("moon")',4],['regionalBonus("crit")',8],['combatCrit(100,()=>0)',170],['combatCrit(100,()=>.99)',100],['set="frost";regionalBonus("guard")',7],['regionalBonus("def")',10],['gear.c=null;regionalBonus("def")',0]]){assert.equal(vm.runInContext(expr,combat),want,expr);passed++}
 console.log(passed+' checks passed');

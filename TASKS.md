@@ -9,7 +9,7 @@ GitHub Issues 管理需求與狀態。此表提供分級、依賴及執行順序
 | [#4](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/4) | P1 | 整合回歸與集中驗收 | #2、#3 的候選修正 | 候選 SHA、測試報告、回復網址及 iPhone 驗收齊全 | CI 與 iPhone Safari 橫向實機 |
 | [#1](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/1) | P1 | A4-71／72 版本整合 | #2、#3、#4 | 版本清單全部核對，候選可回復 | 核對同一提交的驗收證據 |
 
-| [#8](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/8) | P1 | 企劃：入門委託流程與三職獎勵規格 | 無 | 狀態表、目標數量、獎勵及舊存檔路徑定稿 | 規格案例審查 |
+| [#8](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/8) | P1 | 企劃：[首趟委託與三職獎勵規格](docs/A4-73-first-commission-spec.md) | 無 | 規格已交付，狀態表、獎勵、舊存檔與部門驗收齊備 | 依 A73-01 至 A73-08 驗收候選 |
 | [#9](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/9) | P1 | 程式：首趟委託、地圖指引、裝備回饋 | #8；有共用修正時同步 #2、#3 | 三職可走完，領獎可重試且只發一次，刷新及隔離正常 | 既有 Node 與觸控回歸 |
 | [#11](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/11) | P1 | QA：核心循環回歸與集中實機 | 案例可先準備；候選依 #9、#10，發布依 #4 | 固定候選、回復連結與 QA 證據 | CI、自然狩獵流程、iPhone 橫向 |
 | [#7](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/7) | P1 | 總監：A4-73 初入江湖整合 | #8、#9、#10、#11；發布依 #4 | 同一候選提交通過並保留回復版本 | 檢核 Issue 與 CI |

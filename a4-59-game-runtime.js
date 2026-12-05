@@ -368,9 +368,28 @@ function questStatus(q){const a=questStates[q.id];return !a?'接取任務':a.cla
 function claimQuest(id,npc){refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc),a=questStates[id],reward=questRewards[id];if(!q||!a||!reward||a.claimed||!questReady(q,a))return '尚未達成或已領取';if(reward.item&&!createItem(reward.item))return '背包已滿，請清出空間';a.claimed=true;if(q.daily)bountyReputation=Math.min(999999,bountyReputation+(q.target&&monsterCatalog[q.target]?.rank==='Boss'?20:q.target?10:5));if(id==='training'&&sectId)addContribution(20);addSilver(reward.silver);gainExp(reward.exp);const ore=Math.min(999-forgeOre,reward.ore||0);forgeOre+=ore;return '已領取：'+(reward.item?reward.item+'、':'')+reward.silver+'兩'+(ore?'、強化石 '+ore:'')}
 function npcQuestMarker(id){refreshDailyQuests();const rows=questCatalog.filter(q=>q.npc===id);return rows.some(q=>questReady(q,questStates[q.id])&&!questStates[q.id]?.claimed)?'可交付':rows.some(q=>!questStates[q.id])?'有任務':''}
 function openQuests(npc=null){questNPC=npc;questPage=0;questOpen=true;questNotice='';npcDialogue=null;resetJoy()}
-function questRows(){refreshDailyQuests();return questCatalog.filter(q=>questNPC?q.npc===questNPC:Object.prototype.hasOwnProperty.call(questStates,q.id))}
-function questTap(q){if(q.x>=900&&q.x<=1030&&q.y>=110&&q.y<=170){questOpen=false;resetJoy();return}if(q.y>=510&&q.y<=560){if(q.x>=700&&q.x<=800)questPage=Math.max(0,questPage-1);if(q.x>=850&&q.x<=1000)questPage=Math.min(Math.max(0,Math.ceil(questRows().length/3)-1),questPage+1);return}const i=Math.floor((q.y-195)/100);if(q.x>=280&&q.x<=1000&&q.y>=195&&((q.y-195)%100)<90&&i>=0&&i<3&&questRows()[questPage*3+i]&&questNPC){const a=questRows()[questPage*3+i];questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':'無法接取'}}
-function drawQuests(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,110,780,460,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 25px sans-serif';ctx.fillText(questNPC?'委託任務':'任務追蹤',280,155);ctx.fillText('關閉 ×',910,155);ctx.font='17px sans-serif';ctx.fillText(bountyRank()+'｜聲望 '+bountyReputation,530,155,360);questRows().slice(questPage*3,questPage*3+3).forEach((q,i)=>{const y=195+i*100;hudPanel(280,y,720,90,false);ctx.font='bold 22px sans-serif';ctx.fillText(q.title,300,y+28);ctx.font='18px sans-serif';ctx.fillText(q.description,300,y+51,470);const reward=questRewards[q.id];ctx.font='15px sans-serif';ctx.fillText('獎勵：經驗 '+reward.exp+'｜銀兩 '+reward.silver+'｜'+(reward.item||'強化石 '+reward.ore),300,y+76,480);ctx.font='18px sans-serif';hudPanel(785,y+12,205,64,false);ctx.fillStyle='#f4ddb0';ctx.fillText(questStatus(q),795,y+49,185)});ctx.font='18px sans-serif';ctx.fillText(questNotice||(!questRows().length?'尚未接取任務':'目標達成後等待交付'),280,540,400);if(questRows().length>3){ctx.fillText('上一頁',700,540);ctx.fillText('下一頁',900,540)}ctx.restore()}
+function questLastPage(rows){return Math.max(0,Math.ceil(rows.length/3)-1)}
+function questRows(){
+ refreshDailyQuests();
+ const rows=questCatalog.filter(q=>questNPC?q.npc===questNPC:Object.prototype.hasOwnProperty.call(questStates,q.id));
+ questPage=Math.min(questPage,questLastPage(rows));
+ return rows;
+}
+function questTap(q){
+ if(q.x>=900&&q.x<=1030&&q.y>=110&&q.y<=170){questOpen=false;resetJoy();return}
+ const rows=questRows();
+ if(q.y>=510&&q.y<=560){
+  if(q.x>=700&&q.x<=800)questPage=Math.max(0,questPage-1);
+  if(q.x>=850&&q.x<=1000)questPage=Math.min(questLastPage(rows),questPage+1);
+  return;
+ }
+ const i=Math.floor((q.y-195)/100);
+ const a=rows[questPage*3+i];
+ if(questNPC&&a&&q.x>=280&&q.x<=1000&&q.y>=195&&((q.y-195)%100)<90&&i>=0&&i<3){
+  questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':'無法接取';
+ }
+}
+function drawQuests(){const rows=questRows();ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,110,780,460,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 25px sans-serif';ctx.fillText(questNPC?'委託任務':'任務追蹤',280,155);ctx.fillText('關閉 ×',910,155);ctx.font='17px sans-serif';ctx.fillText(bountyRank()+'｜聲望 '+bountyReputation,530,155,360);rows.slice(questPage*3,questPage*3+3).forEach((q,i)=>{const y=195+i*100;hudPanel(280,y,720,90,false);ctx.font='bold 22px sans-serif';ctx.fillText(q.title,300,y+28);ctx.font='18px sans-serif';ctx.fillText(q.description,300,y+51,470);const reward=questRewards[q.id];ctx.font='15px sans-serif';ctx.fillText('獎勵：經驗 '+reward.exp+'｜銀兩 '+reward.silver+'｜'+(reward.item||'強化石 '+reward.ore),300,y+76,480);ctx.font='18px sans-serif';hudPanel(785,y+12,205,64,false);ctx.fillStyle='#f4ddb0';ctx.fillText(questStatus(q),795,y+49,185)});ctx.font='18px sans-serif';ctx.fillText(questNotice||(!rows.length?'尚未接取任務':'目標達成後等待交付'),280,540,400);if(rows.length>3){ctx.fillText('上一頁',700,540);ctx.fillText('下一頁',900,540)}ctx.restore()}
 let npcDialogue=null,silver=0,shopOpen=false,shopMode='buy',shopPage=0,shopNotice='',shopPending=null;
 function safeSilver(n){return Number.isSafeInteger(n)&&n>=0?Math.min(n,999999999):0}
 function addSilver(n){silver=safeSilver(Math.min(999999999,silver+n))}

@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   regional-quests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -22,8 +22,10 @@ jobs:
       - run: node tests/a4-71-regional-quests.cjs
       - name: Install browser test dependencies
         run: |
-          npm install --prefix "$RUNNER_TEMP/jianghu-qa" --no-package-lock --no-save playwright@1.58.2
-          "$RUNNER_TEMP/jianghu-qa/node_modules/.bin/playwright" install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/jianghu-qa" --no-package-lock --no-save playwright@1.58.2 @sparticuz/chromium@143.0.4
+          export NODE_PATH="$RUNNER_TEMP/jianghu-qa/node_modules"
+          browser_path=$(node -e 'require("@sparticuz/chromium").executablePath().then(console.log)')
+          echo "GAME_TEST_CHROMIUM=$browser_path" >> "$GITHUB_ENV"
       - name: Run touch-browser regression
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 &

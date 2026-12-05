@@ -555,7 +555,13 @@ function hurtPlayer(damage,immunity){
   playerHurtFace=p.face;
 }
 function enemyHeavyRadius(e){return rareBase(e.monsterId)==='cliffGuard'?120:(e.monsterId==='sentinel'||e.monsterId==='moonGuard')?105:150}function bossPhase(e){if(!['cliffBoss','fieldBoss','frostBoss','moonBoss'].includes(e.monsterId))return 1;return e.hp<=e.max*.25?3:e.hp<=e.max*.6?2:1}function cliffEnraged(e){return e.monsterId==='cliffBoss'&&bossPhase(e)>=2}function bossVolleyCount(e){return e.monsterId==='moonBoss'?7:['cliffBoss','frostBoss'].includes(e.monsterId)?5:3}function bossVolley(e){const angle=Number.isFinite(e.volleyAngle)?e.volleyAngle:Math.atan2(p.y-e.y,p.x-e.x),count=bossVolleyCount(e);for(let i=0;i<count;i++){const a=angle+(i-(count-1)/2)*.22;projectiles.push({x:e.x,y:e.y,dx:Math.cos(a),dy:Math.sin(a),speed:310,life:1.3,dmg:e.monsterId==='moonBoss'?38:e.monsterId==='frostBoss'?32:e.monsterId==='cliffBoss'?26:20,enemy:true})}}function bossHeavy(e){e.artStrike=.25;fx.push({x:e.x,y:e.y,t:.32,max:.32,heavy:true});shake=12;flash=.09;if(dist(p,e)<enemyHeavyRadius(e)&&invuln<=0){hurtPlayer(e.monsterId==='moonBoss'?(bossPhase(e)>=2?64:54):e.monsterId==='frostBoss'?(bossPhase(e)>=2?54:46):e.monsterId==='rareCliff'?38:rareBase(e.monsterId)==='cliffGuard'?32:e.monsterId==='moonGuard'?40:e.monsterId==='sentinel'?26:e.monsterId==='cliffBoss'?(cliffEnraged(e)?44:36):28,.55);p.x=clamp(p.x+(p.x>=e.x?1:-1)*80,70,1210)}else if(dist(p,e)<enemyHeavyRadius(e)&&invuln>0){fx.push({x:p.x,y:p.y,t:.45,max:.45,dodged:true})}}function startCharge(e){let dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;e.chargeDX=dx/d;e.chargeDY=dy/d;e.chargeWarn=.72;e.chargeHit=false;e.cd=2.1}function beginCharge(e){e.chargeT=.48;fx.push({x:e.x,y:e.y,t:.48,max:.48,charge:true,dx:e.chargeDX,dy:e.chargeDY})}
-let last;function loop(now){const dt=Math.min(.033,(now-(last??now))/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
+let last;
+function loop(now){
+  const dt=Math.min(.033,(now-(last??now))/1000);
+  last=now;
+  if(!wrap.hidden){update(dt);draw()}
+  requestAnimationFrame(loop);
+}
 function update(dt){potionCD=Math.max(0,potionCD-dt);if(npcDialogue||shopOpen||questOpen||sectOpen)return;if(inventory.length)normalizeEquippedWeapon();if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen)return;tickHuntingRespawn(dt);chestNoticeT=Math.max(0,chestNoticeT-dt);p.attT=Math.max(0,p.attT-dt);p.dodgeT=Math.max(0,p.dodgeT-dt);playerHurtT=Math.max(0,playerHurtT-dt);invuln=Math.max(0,invuln-dt);secondaryCD=Math.max(0,secondaryCD-dt);skillCD=Math.max(0,skillCD-dt);sweepCD=Math.max(0,sweepCD-dt);comboT=Math.max(0,comboT-dt);comboPop=Math.max(0,comboPop-dt);shake=Math.max(0,shake-28*dt);flash=Math.max(0,flash-dt);if(comboT===0)combo=0;fx.forEach(f=>f.t-=dt);fx=fx.filter(f=>f.t>0);let dx=joy.dx,dy=joy.dy,m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}if(Math.abs(dx)>.08)p.face=Math.sign(dx);const classDodging=!!classDodgeMove;
   if(classDodgeMove)advanceClassDodgeMove();
   const wolfMoving=!!wolfDash;if(wolfDash){if(!wolfEquipped())wolfDash=null;else{const step=Math.min(wolfDash.remaining,wolfDash.speed*dt),before=p.x,face=wolfDash.face;p.x=clamp(p.x+face*step,70,1210);wolfDash.remaining-=step;fx.push({x:(before+p.x)/2,y:p.y,t:.3,max:.3,wolfTrail:true,face});if(wolfDash.remaining<=.00001||p.x===70||p.x===1210)wolfDash=null}}if(p.attT<=0&&!wolfMoving&&!classDodging){const moveSpeed=p.speed*(waterEquipped()?1.12:1);p.x=clamp(p.x+dx*moveSpeed*dt,70,1210);p.y=clamp(p.y+dy*moveSpeed*.72*dt,185,555)}keepOnRoad(p,33,70,1210);if(rapidBurst){rapidBurst.t-=dt;while(rapidBurst&&rapidBurst.t<=0){if(p.dodgeT>0||weaponType()!=='弓'){rapidBurst=null;break}fireRapidArrow(rapidBurst);rapidBurst.left--;rapidBurst.t+=.14;if(rapidBurst.left===0)rapidBurst=null}}projectiles.forEach(a=>{a.x+=a.dx*a.speed*dt;a.y+=a.dy*a.speed*dt;a.life-=dt;if(a.life<=0)return;
@@ -1542,6 +1548,7 @@ drawCombatHUD();if(win){ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);ctx.fillStyl
 /* A4-59-J: always initialize a new character from clean game defaults. */
 function resetA459NewCharacter(name,job){
  if(!jobProfiles[job])throw Error('職業不正確');
+ rapidCastHits=null;
  playerName=name;playerJob=job;regionStates={};openedChests={};chestNoticeT=0;silver=0;enhancement={};forgeOre=0;potions={'金創藥':3,'回春丹':0};potionCD=0;shopOpen=false;shopPending=null;questStates={};bountyReputation=0;bountyLastDay='';questOpen=false;questNPC=null;sectId=null;sectOpen=false;sectArt=null;sectContribution=0;sectTrial=null;highTrial=null;sectRedeemed=false;
  level=1;exp=0;stats={strength:10,vitality:10,agility:10,inner:10};
  statPoints=0;martialPoints=0;score=0;
@@ -1586,6 +1593,7 @@ window.jianghuGame = {
   return index < 0 ? null : index + 1;
  },
  restore(save) {
+  rapidCastHits=null;
   ({playerName,playerJob,level,exp,stats,statPoints,martialPoints,
    inventory,equipped,swordPath,bowPath,spearPath,lightPath,
    equippedSword,equippedBow,equippedSpear,equippedLight,martialTab,
@@ -1596,6 +1604,7 @@ window.jianghuGame = {
    const g=martialGrowth[key];Object.assign(g,createGrowth(g.tab,g.tier,g.trial,1));if(save.martialGrowth?.[key])Object.assign(g,save.martialGrowth[key]);
   }
   highTrial=restoreHighTrial(save.highTrial);
+  refreshDailyQuests();
   normalizeEquippedWeapon();
  }
 };

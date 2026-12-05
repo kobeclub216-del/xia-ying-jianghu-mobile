@@ -24,6 +24,54 @@ async function run() {
     await page.touchscreen.tap(target.x, target.y);
   };
   const value = expression => page.evaluate(expression);
+  const holdJoystick = async (x, y, destination) => {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [await point(x, y)]
+    });
+    await page.waitForFunction(id => window.jianghuGame.snapshot().mapId === id, destination, {timeout: 5000});
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  };
+  const returnToSlots = async () => {
+    if (!await value('combatMenuExpanded')) await tap(1210, 57);
+    await tap(928, 57);
+    await page.locator('#dialogConfirm').tap();
+    await page.locator('#a459Slots').waitFor({state: 'visible'});
+  };
+  const chooseQuest = async id => {
+    const rowIndex = await page.evaluate(key => questRows().findIndex(row => row.id === key), id);
+    assert.ok(rowIndex >= 0, id);
+    const targetPage = Math.floor(rowIndex / 3);
+    let current = await value('questPage');
+    while (current !== targetPage) {
+      await tap(current < targetPage ? 925 : 750, 535);
+      const next = await value('questPage');
+      assert.notEqual(next, current, 'quest page changes on touch');
+      current = next;
+    }
+    await tap(645, 230 + (rowIndex % 3) * 100);
+  };
+  const checkBossLoot = async (bossId, weapon, tier, chance) => {
+    for (const [roll, drops] of [[chance, false], [chance - 0.001, true]]) {
+      const dropped = await page.evaluate(({bossId, weapon, roll}) => {
+        const original = Math.random;
+        Math.random = () => roll;
+        try {
+          const boss = makeHuntingEnemy(bossId, p.x + 40, p.y, 25);
+          enemies = [boss];
+          boss.hp = 1;
+          damageEnemy(boss, 30, 0, 0);
+          const item = groundDrops.find(drop => drop.name === weapon);
+          pickupGroundDrops();
+          return {dead: boss.hp <= 0, tier: item?.quality.tier, picked: inventory.some(id => baseName(id) === weapon)};
+        } finally {
+          Math.random = original;
+        }
+      }, {bossId, weapon, roll});
+      assert.equal(dropped.dead, true);
+      assert.equal(dropped.tier, drops ? tier : undefined, weapon);
+      assert.equal(dropped.picked, drops, weapon);
+    }
+  };
   try {
     for (const name of ['storage', 'progress', 'bridge']) {
       await open('a4-59-' + name + '-tests.html');
@@ -41,6 +89,16 @@ async function run() {
     await page.locator('#startBtn').tap();
     await page.locator('#game').waitFor({state: 'visible'});
     assert.equal(await value('jianghuGame.snapshot().playerName'), '回歸劍俠');
+    await page.evaluate(() => {
+      npcDialogue = null;
+      enemies = [makeHuntingEnemy('bandit', p.x + 60, p.y, 5)];
+      enemies[0].down = 10;
+    });
+    await returnToSlots();
+    const hiddenTime = await value('enemies[0].down');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await value('enemies[0].down'), hiddenTime, 'game pauses behind character selection');
+    await page.getByRole('button', {name: '進入江湖', exact: true}).tap();
 
     // Seed deterministic combat and late-game positions in an isolated browser context.
     await value('enemies=[makeHuntingEnemy("bandit",p.x+40,p.y,5)]; enemies[0].down=10');
@@ -48,41 +106,57 @@ async function run() {
     await tap(1100, 570);
     assert.ok(await value('enemies[0].hp') < hp, 'basic attack damages the target');
     assert.ok(await value('inventory.includes(equipped)'), 'starter weapon is equipped');
-    const armor = await value('createItem("寒霧護腕")');
-    assert.ok(armor);
-    await value('equipItem(' + JSON.stringify(armor) + ')');
-    assert.ok(await value('Object.values(gear).includes(' + JSON.stringify(armor) + ')'), 'armor equips');
+    const damage = await page.evaluate(() => {
+      const before = p.hp;
+      hurtPlayer(19, 0.5);
+      return {lost: before - p.hp, shown: fx.findLast(effect => effect.playerDamage)?.value};
+    });
+    assert.ok(damage.lost > 0);
+    assert.equal(damage.shown, damage.lost, 'player damage text matches actual HP loss');
 
     // Exercise the actual portal, NPC dialogue and quest list through touch.
     await value('enterHuntingMap(2); p.x=100; p.y=410; enemies=[]');
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [await point(150, 560)]
-    });
-    await page.waitForFunction(() => window.jianghuGame.snapshot().mapId === 3, null, {timeout: 5000});
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await holdJoystick(150, 560, 3);
     await value('p.x=1050; p.y=300');
     await tap(1050, 250);
     assert.equal(await value('npcDialogue?.id'), 'traveler');
     await tap(910, 460);
     await tap(910, 460);
     assert.ok(await value('questOpen && questNPC==="traveler"'));
-    const pineIndex = await value('questRows().findIndex(row => row.id === "pineRegion")');
-    assert.ok(pineIndex >= 0);
-    for (let i = 0; i < Math.floor(pineIndex / 3); i++) await tap(925, 535);
-    const pineRow = 230 + (pineIndex % 3) * 100;
-    await tap(645, pineRow);
+    await chooseQuest('pineRegion');
+    await chooseQuest('dailyPine');
     assert.ok(await value('Boolean(questStates.pineRegion)'));
-    await value('for (let i=0;i<20;i++) questEvent("kill","raider",6)');
-    await tap(645, pineRow);
+    assert.ok(await value('Boolean(questStates.dailyPine)'));
+    await tap(965, 140);
+    await page.evaluate(() => {
+      enterHuntingMap(6);
+      enemies = [makeHuntingEnemy('raider', p.x + 35, p.y, 10)];
+      enemies[0].hp = 1;
+      enemies[0].down = 10;
+    });
+    await tap(1100, 570);
+    assert.equal(await value('questStates.pineRegion.progress'), 1);
+    assert.equal(await value('questStates.dailyPine.progress'), 1);
+    await page.evaluate(() => {
+      for (let i = 0; i < 19; i++) questEvent('kill', 'raider', 6);
+      enterVillage();
+      p.x = 1050;
+      p.y = 300;
+    });
+    await tap(1050, 250);
+    await tap(910, 460);
+    await tap(910, 460);
+    await chooseQuest('pineRegion');
+    await chooseQuest('dailyPine');
     assert.ok(await value('questStates.pineRegion.claimed'));
+    assert.ok(await value('questStates.dailyPine.claimed'));
+    assert.equal(await value('bountyReputation'), 5);
     const silver = await value('jianghuGame.snapshot().silver');
-    await tap(645, pineRow);
+    await chooseQuest('pineRegion');
+    await chooseQuest('dailyPine');
     assert.equal(await value('jianghuGame.snapshot().silver'), silver);
     await tap(965, 140);
-    await tap(1210, 57);
-    await tap(928, 57);
-    await page.locator('#dialogConfirm').tap();
-    await page.locator('#a459Slots').waitFor({state: 'visible'});
+    await returnToSlots();
     await page.reload();
     await page.locator('#homeContinue').tap();
     await page.getByRole('button', {name: '進入江湖', exact: true}).tap();
@@ -90,10 +164,109 @@ async function run() {
     const save = await value('jianghuGame.snapshot()');
     assert.equal(save.mapId, 3);
     assert.ok(save.questStates.pineRegion.claimed);
-    assert.ok(Object.values(save.gear).includes(armor));
+    assert.ok(save.questStates.dailyPine.claimed);
+    assert.equal(save.bountyReputation, 5);
+    await page.evaluate(() => {
+      enterHuntingMap(8);
+      enemies.forEach(enemy => { enemy.down = 30; });
+      p.x = 300;
+      p.y = 200;
+    });
+    await tap(640, 180);
+    assert.equal(await value('openedChests.frostCache'), true);
+    await checkBossLoot('frostBoss', '寒霧凝霜劍', 4, 0.12);
+    await page.evaluate(() => { p.x = 1170; p.y = 410; });
+    await holdJoystick(190, 560, 9);
+    await page.evaluate(() => {
+      enemies.forEach(enemy => { enemy.down = 30; });
+      p.x = 650;
+      p.y = 540;
+    });
+    await tap(640, 180);
+    assert.equal(await value('openedChests.moonCache'), true);
+    const chestSilver = await value('silver');
+    await tap(640, 180);
+    assert.equal(await value('silver'), chestSilver, 'one-time chest cannot pay twice');
+    await page.evaluate(() => { p.x = 320; p.y = 220; });
+    await tap(640, 180);
+    assert.equal(await value('Boolean(openedChests.moonEncounter)'), false, 'encounter requires Lv.22');
+    await page.evaluate(() => { level = 22; });
+    await tap(640, 180);
+    assert.equal(await value('openedChests.moonEncounter'), true);
+    await checkBossLoot('moonBoss', '玄月斬星劍', 5, 0.08);
+
+    await page.evaluate(() => {
+      ['寒霧戰衣', '寒霧戰冠', '玄月戰衣', '玄月戰冠'].forEach(name => createItem(name));
+    });
+    const tapEquipment = async name => {
+      const index = await page.evaluate(item => inventory.findIndex(id => baseName(id) === item), name);
+      assert.ok(index >= 0, name);
+      let current = await value('bagPage');
+      const target = Math.floor(index / 4);
+      while (current !== target) {
+        await tap(current < target ? 795 : 470, 250);
+        const next = await value('bagPage');
+        assert.notEqual(next, current, 'bag page changes on touch');
+        current = next;
+      }
+      await tap(620, 295 + (index % 4) * 62);
+      await tap(980, 475);
+    };
+    await tap(1210, 57);
+    await tap(1116, 57);
+    await tapEquipment('寒霧護腕');
+    await tapEquipment('寒霧戰衣');
+    assert.equal(await value('regionalBonus("guard")'), 7);
+    await tapEquipment('寒霧戰冠');
+    await tapEquipment('寒霧凝霜劍');
+    assert.equal(await value('regionalBonus("def")'), 10);
+    await tapEquipment('寒霧護腕');
+    assert.equal(await value('regionalBonus("def")'), 0);
+    await tapEquipment('寒霧戰衣');
+    await tapEquipment('寒霧戰冠');
+    assert.equal(await value('regionalBonus("guard")'), 0);
+    for (const name of ['玄月戰靴', '玄月戰衣', '玄月戰冠', '玄月斬星劍']) await tapEquipment(name);
+    assert.equal(await value('regionalBonus("crit")'), 8);
+    assert.equal(await value('regionalBonus("critDamage")'), 20);
+    await tapEquipment('玄月戰冠');
+    assert.equal(await value('regionalBonus("critDamage")'), 0);
+    await tapEquipment('玄月戰冠');
+    await returnToSlots();
+    await page.reload();
+    await page.locator('#homeContinue').tap();
+    await page.getByRole('button', {name: '進入江湖', exact: true}).tap();
+    assert.equal(await value('regionalBonus("critDamage")'), 20);
+    assert.equal(await value('openedChests.moonEncounter'), true);
+    await returnToSlots();
+    await page.getByRole('button', {name: '建立角色', exact: true}).first().tap();
+    await page.locator('#nameInput').fill('獨立存檔');
+    await page.locator('#startBtn').tap();
+    assert.equal(await value('bountyReputation'), 0);
+    assert.deepEqual(await value('Object.keys(openedChests)'), []);
+    assert.deepEqual(await value('Object.keys(questStates)'), []);
+    assert.equal(await value('regionalBonus("critDamage")'), 0);
+    await returnToSlots();
+    await page.getByRole('article').filter({hasText: '回歸劍俠'}).getByRole('button', {name: '進入江湖', exact: true}).tap();
+    const originalDay = await value('bountyLastDay');
+    await page.clock.setFixedTime(new Date(Date.parse(originalDay + 'T16:00:01Z')));
+    await tap(1210, 57);
+    await tap(834, 57);
+    await tap(780, 145);
+    assert.equal(await value('questOpen'), true);
+    await page.waitForFunction(() => !window.jianghuGame.snapshot().questStates.dailyPine, null, {timeout: 5000});
+    assert.equal(await value('Boolean(questStates.dailyPine)'), false);
+    assert.equal(await value('questStates.pineRegion.claimed'), true);
+    assert.equal(await value('bountyReputation'), 5);
+    await page.clock.setFixedTime(new Date(Date.parse(originalDay + 'T16:00:01Z') + 86400000));
+    await page.reload();
+    await page.locator('#homeContinue').tap();
+    await page.getByRole('article').filter({hasText: '回歸劍俠'}).getByRole('button', {name: '進入江湖', exact: true}).tap();
+    assert.equal(await value('bountyLastDay'), new Date(Date.parse(originalDay) + 2 * 86400000).toISOString().slice(0, 10));
+    assert.equal(await value('questStates.pineRegion.claimed'), true);
+    assert.equal(await value('bountyReputation'), 5);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), legacyKey), 'legacy-fixture');
     assert.deepEqual(errors, []);
-    console.log('Browser passed: create, combat, equipment, village portal, traveler, quest, save/reload');
+    console.log('Browser passed: save isolation, village and high-region portals, daily bounty, Boss loot, damage text, caches and gear sets');
   } catch (error) {
     await page.screenshot({path: 'browser-failure.png'}).catch(() => {});
     throw error;

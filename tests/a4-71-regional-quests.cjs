@@ -61,6 +61,23 @@ check('milestone reward','questStates.rep100.claimed&&bountyReputation===100&&bo
 run('const beforeSilver=silver;claimQuest("rep100","traveler");fakeNow+=3*86400000;refreshDailyQuests()');
 check('milestone permanent and no repeat','questStates.rep100.claimed&&silver===beforeSilver');
 
+// Exercise the tracker through its normal open, tap and draw entry points.
+vm.runInContext(slice('function openQuests(', 'let npcDialogue=')+`
+let npcDialogue=null, W=1280, H=720, questText=[];
+function resetJoy() {}
+function hudPanel() {}
+const ctx={save(){},restore(){},fillRect(){},fillText(text){questText.push(text)}};
+function renderTracker(){questText=[];drawQuests()}
+`, ctx);
+run(`questStates={};fakeNow=Date.UTC(2026,11,5,15,59);bountyLastDay='';
+for(const id of ['pineRegion','dailyPine','dailyCliff','dailyBossCliff'])acceptQuest(id,'traveler');
+openQuests();questTap({x:900,y:540});renderTracker()`);
+check('tracker opens the second page', 'questPage===1&&questText.includes("每日・斷崖狂刀")');
+run('fakeNow+=60000;renderTracker()');
+check('rollover returns to the last available tracker page', 'questPage===0&&questText.includes("赤松除患")&&!questText.includes("下一頁")');
+run('questStates={};renderTracker()');
+check('empty tracker renders on page zero', 'questPage===0&&questText.includes("尚未接取任務")');
+
 // Execute actual runtime functions with isolated dependencies.
 const combat=vm.createContext({});
 const line=name=>{const m=source.split('\n').find(l=>l.startsWith('function '+name+'('));assert(m,name);return m};

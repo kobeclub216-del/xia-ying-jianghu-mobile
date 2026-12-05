@@ -1,17 +1,43 @@
 name: A4-71 regression
 on:
   push:
+    branches: [a4-59-character-system, 'work/**', 'fix/**']
+  pull_request:
     branches: [a4-59-character-system]
-  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: regression-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   regional-quests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check a4-59-game-runtime.js
+      - run: git ls-files -z '*.js' '*.cjs' | xargs -0 -r -n 1 node --check
       - run: node tests/a4-71-regional-quests.cjs
+      - name: Install browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jianghu-qa" --no-package-lock --no-save playwright@1.58.2
+          "$RUNNER_TEMP/jianghu-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run touch-browser regression
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:8765/a4-59-playtest.html > /dev/null; then break; fi
+            sleep 1
+          done
+          NODE_PATH="$RUNNER_TEMP/jianghu-qa/node_modules" node tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure
+          path: browser-failure.png
+          if-no-files-found: ignore
+          retention-days: 3

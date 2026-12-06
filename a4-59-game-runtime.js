@@ -120,7 +120,11 @@ function drawSupplyRows(){for(const [i,a] of supplyRows(bagTab).entries()){const
 function enhancedName(id){return (baseName(id)||'無')+(enhanceLevel(id)?' +'+enhanceLevel(id):'')}
 function compareGear(id){const d=itemDef(id);if(!inventory.includes(id)||!d)return null;const current=d.slot?gear[d.slot]:equipped;const active=current===id,compatible=!!d.slot||canEquipWeapon(id),before=blackWindCount(),next=active&&d.slot?null:id,after=compatible?blackWindCount(d.slot?equipped:next,d.slot?{...gear,[d.slot]:next}:gear):before;return {current,compatible,active,atk:compatible?itemStat(next,'atk')-itemStat(current,'atk')+blackWindBonus(after,'atk')-blackWindBonus(before,'atk')+regionalBonus('atk',d.slot?equipped:next,d.slot?{...gear,[d.slot]:next}:gear)-regionalBonus('atk'):0,def:compatible?itemStat(next,'def')-itemStat(current,'def')+blackWindBonus(after,'def')-blackWindBonus(before,'def')+regionalBonus('def',d.slot?equipped:next,d.slot?{...gear,[d.slot]:next}:gear)-regionalBonus('def'):0,before,after}}
 function signedStat(n){return (n>0?'+':'')+n}
-function drawGearDetail(){const a=compareGear(bagSelected);if(!a)return;ctx.save();hudPanel(905,270,345,245,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 20px sans-serif';ctx.fillText(enhancedName(bagSelected),925,300,300);ctx.font='16px sans-serif';ctx.fillText('目前：'+enhancedName(a.current),925,322,300);ctx.font='13px sans-serif';ctx.fillText(specialText(bagSelected)+'｜目前 '+specialText(a.current),925,343,305);ctx.font='16px sans-serif';ctx.fillText('攻擊 '+itemStat(bagSelected,'atk')+'　防禦 '+itemStat(bagSelected,'def'),925,363);ctx.fillStyle=a.atk>0?'#79d58a':a.atk<0?'#ff9999':'#ddd';ctx.fillText('攻擊差異 '+signedStat(a.atk),925,393);ctx.fillStyle=a.def>0?'#79d58a':a.def<0?'#ff9999':'#ddd';ctx.fillText('防禦差異 '+signedStat(a.def),925,421);ctx.fillStyle='#f4ddb0';ctx.font='14px sans-serif';const set=itemDef(bagSelected)?.set,rs=regionalSets[set];ctx.fillText(rs?rs.name+' '+regionalCount(set)+'→'+(a.compatible?regionalCount(set,itemDef(bagSelected).slot?equipped:bagSelected,itemDef(bagSelected).slot?{...gear,[itemDef(bagSelected).slot]:a.active?null:bagSelected}:gear):regionalCount(set))+'/'+(set==='pine'?3:4)+'｜'+rs.effects:'黑風套裝 '+a.before+'/4 → '+a.after+'/4｜2件防+3 / 4件攻+6',925,443,305);hudPanel(925,450,305,48,false);ctx.fillStyle=a.compatible?'#f4ddb0':'#aaa';ctx.fillText(!a.compatible?'職業不符':a.active?(itemDef(bagSelected).slot?'卸下裝備':'已裝備'):'確認裝備',950,480);ctx.restore()}
+function drawGearDetail(){const a=compareGear(bagSelected);if(!a)return;ctx.save();hudPanel(905,270,345,245,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 20px sans-serif';const first=questStates[firstCommissionId];
+ if(first?.claimed&&!first.finished&&first.rewardId===bagSelected){
+  drawCommissionWeaponIcon(itemDef(bagSelected).type,925,281);
+  ctx.fillText(enhancedName(bagSelected),958,300,265);
+ }else ctx.fillText(enhancedName(bagSelected),925,300,300);ctx.font='16px sans-serif';ctx.fillText('目前：'+enhancedName(a.current),925,322,300);ctx.font='13px sans-serif';ctx.fillText(specialText(bagSelected)+'｜目前 '+specialText(a.current),925,343,305);ctx.font='16px sans-serif';ctx.fillText('攻擊 '+itemStat(bagSelected,'atk')+'　防禦 '+itemStat(bagSelected,'def'),925,363);ctx.fillStyle=a.atk>0?'#79d58a':a.atk<0?'#ff9999':'#ddd';ctx.fillText('攻擊差異 '+signedStat(a.atk),925,393);ctx.fillStyle=a.def>0?'#79d58a':a.def<0?'#ff9999':'#ddd';ctx.fillText('防禦差異 '+signedStat(a.def),925,421);ctx.fillStyle='#f4ddb0';ctx.font='14px sans-serif';const set=itemDef(bagSelected)?.set,rs=regionalSets[set];ctx.fillText(rs?rs.name+' '+regionalCount(set)+'→'+(a.compatible?regionalCount(set,itemDef(bagSelected).slot?equipped:bagSelected,itemDef(bagSelected).slot?{...gear,[itemDef(bagSelected).slot]:a.active?null:bagSelected}:gear):regionalCount(set))+'/'+(set==='pine'?3:4)+'｜'+rs.effects:'黑風套裝 '+a.before+'/4 → '+a.after+'/4｜2件防+3 / 4件攻+6',925,443,305);hudPanel(925,450,305,48,false);ctx.fillStyle=a.compatible?'#f4ddb0':'#aaa';ctx.fillText(!a.compatible?'職業不符':a.active?(itemDef(bagSelected).slot?'卸下裝備':'已裝備'):'確認裝備',950,480);ctx.restore()}
 function bagItems(){return inventory.slice(bagPage*4,bagPage*4+4)}
 function normalDrop(){const pool=Object.keys(itemData).filter(n=>itemData[n].tier===0&&(itemData[n].slot||itemData[n].type===jobProfile().type));return pool.length?pool[Math.floor(Math.random()*pool.length)]:jobProfile().starter}
 function jobProfile(){return jobProfiles[playerJob]}
@@ -315,7 +319,7 @@ function openChest(id){const a=nearbyChest();if(!a||a.id!==id||p.hp<=0||gameOver
 function chestTap(q){const a=nearbyChest();if(!a||q.x<450||q.x>830||q.y<155||q.y>205)return false;chestNotice=openChest(a.id);chestNoticeT=3;return true}
 function drawChests(){ctx.save();for(const a of chestCatalog){if(a.map!==mapId||Math.hypot(p.x-a.x,p.y-a.y)>220)continue;if(a.story){ctx.fillStyle=openedChests[a.id]?'#777':'#d6c6ff';ctx.beginPath();ctx.moveTo(a.x,a.y-24);ctx.lineTo(a.x+14,a.y);ctx.lineTo(a.x,a.y+14);ctx.lineTo(a.x-14,a.y);ctx.closePath();ctx.fill();ctx.font='16px sans-serif';ctx.textAlign='center';ctx.fillText(a.story,a.x,a.y-32);continue}ctx.fillStyle='#503721';ctx.fillRect(a.x-19,a.y-16,38,25);ctx.fillStyle='#c5a36a';ctx.fillRect(a.x-19,a.y-16,38,4);ctx.fillRect(a.x-3,a.y-8,6,10);if(openedChests[a.id]){ctx.fillStyle='#30251c';ctx.fillRect(a.x-16,a.y-15,32,10)}}ctx.restore()}
 function drawChestAction(){if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||npcDialogue||shopOpen||questOpen||sectOpen)return;ctx.save();ctx.textAlign='center';ctx.font='bold 18px sans-serif';if(nearbyChest()){hudPanel(450,155,380,50,false);ctx.fillStyle='#f4ddb0';ctx.fillText(nearbyChest().story?'參悟奇遇：'+nearbyChest().story:'開啟隱藏寶箱',640,186)}if(chestNoticeT>0){ctx.fillStyle='#fff1bb';ctx.fillText(chestNotice,640,235,720)}ctx.restore()}
-function drawWorldPortals(){for(const a of worldMaps[mapId]?.portals||[]){ctx.save();ctx.textAlign='center';ctx.strokeStyle='#e7c477';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(a.x,a.y+20,30,13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff1bb';ctx.font='bold 18px sans-serif';ctx.fillText(a.label,a.x,a.y-28);ctx.restore()}}
+function drawWorldPortals(){for(const a of worldMaps[mapId]?.portals||[]){ctx.save();ctx.textAlign='center';ctx.strokeStyle='#e7c477';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(a.x,a.y+20,30,13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff1bb';ctx.font='bold 18px sans-serif';ctx.fillText((a.to===firstCommissionNextMap()?'› ':'')+a.label,a.x,a.y-28);ctx.restore()}}
 const villageNPCs=Object.freeze([
 {id:'elder',name:'林伯',role:'村民',x:330,y:385,color:'#79694c',lines:['少俠，歡迎來到竹林村。','東邊通往黑風山寨，山賊眾多，務必小心。']},
 {id:'merchant',name:'沈掌櫃',role:'商人',x:620,y:385,color:'#536b55',lines:['行走江湖，裝備與補給不可少。','需要什麼裝備？歡迎看看。']},
@@ -357,21 +361,145 @@ const bountyRanks=[{min:0,name:'初入江湖'},{min:100,name:'小有名氣'},{mi
 function bountyRank(){let rank=bountyRanks[0];for(const r of bountyRanks)if(bountyReputation>=r.min)rank=r;return rank.name}
 function bountyDay(){const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);if(today>bountyLastDay)bountyLastDay=today;return bountyLastDay}
 function refreshDailyQuests(){const day=bountyDay();for(const q of dailyQuestCatalog){const a=questStates[q.id];if(a&&(!a.day||a.day<day))delete questStates[q.id]}}
-const questCatalog=Object.freeze([{id:'patrol',npc:'elder',title:'山寨巡查',kind:'kill',target:'bandit',map:2,count:3,description:'在黑風山寨外圍擊敗山野惡徒'},{id:'supplies',npc:'elder',title:'戰利品蒐集',kind:'collect',target:'equipment',map:2,count:3,description:'在黑風山寨外圍拾取裝備'},{id:'training',npc:'mentor',title:'實戰磨練',kind:'kill',target:'guard',map:4,count:3,description:'在黑風山道擊敗山寨守衛'},{id:'pine',npc:'traveler',title:'赤松林巡查',kind:'kill',target:'raider',map:6,count:5,description:'在赤松林擊敗5名赤松刀客'},{id:'cliff',npc:'traveler',title:'斷崖除患',kind:'kill',target:'cliffBoss',map:7,count:1,description:'在斷崖谷擊敗斷崖狂刀'},...regionalQuestCatalog,...dailyQuestCatalog,...reputationQuests]);
+const firstCommission=Object.freeze({id:'firstPineCommission',npc:'traveler',title:'赤松試鋒',kind:'regional',map:6,count:3,description:'赤松林狩獵 3 隻怪物'});
+const firstCommissionId=firstCommission.id;
+let firstCommissionEligible=true;
+const questCatalog=Object.freeze([firstCommission,{id:'patrol',npc:'elder',title:'山寨巡查',kind:'kill',target:'bandit',map:2,count:3,description:'在黑風山寨外圍擊敗山野惡徒'},{id:'supplies',npc:'elder',title:'戰利品蒐集',kind:'collect',target:'equipment',map:2,count:3,description:'在黑風山寨外圍拾取裝備'},{id:'training',npc:'mentor',title:'實戰磨練',kind:'kill',target:'guard',map:4,count:3,description:'在黑風山道擊敗山寨守衛'},{id:'pine',npc:'traveler',title:'赤松林巡查',kind:'kill',target:'raider',map:6,count:5,description:'在赤松林擊敗5名赤松刀客'},{id:'cliff',npc:'traveler',title:'斷崖除患',kind:'kill',target:'cliffBoss',map:7,count:1,description:'在斷崖谷擊敗斷崖狂刀'},...regionalQuestCatalog,...dailyQuestCatalog,...reputationQuests]);
 const questRewards=Object.freeze({rep100:{exp:200,silver:300,ore:10},rep300:{exp:500,silver:700,ore:20},rep700:{exp:1000,silver:1500,ore:40},rep1500:{exp:2000,silver:3000,ore:80},dailyPine:{exp:120,silver:100,ore:3},dailyCliff:{exp:180,silver:150,ore:4},dailyElitePine:{exp:160,silver:130,ore:4},dailyEliteFrost:{exp:300,silver:240,ore:6},dailyBossCliff:{exp:250,silver:220,ore:6},dailyBossFrost:{exp:400,silver:350,ore:9},dailyBossMoon:{exp:550,silver:480,ore:12},pineRegion:{exp:350,silver:300,ore:10},cliffRegion:{exp:500,silver:450,ore:15},frostRegion:{exp:700,silver:600,ore:20},moonRegion:{exp:1000,silver:800,ore:25},patrol:{exp:45,silver:40,item:'青紋衣'},supplies:{exp:35,silver:30,item:'青紋靴'},training:{exp:90,silver:80,item:'玄鐵冠'},pine:{exp:180,silver:150,item:'赤松護腕'},cliff:{exp:350,silver:300,item:'斷崖戰衣'}});
 let questStates={},questOpen=false,questNPC=null,questNotice='',questPage=0;
-function restoreQuests(raw){const out={};for(const q of questCatalog){const a=raw?.[q.id];if(a&&Number.isInteger(a.progress)&&a.progress>=0)out[q.id]={progress:Math.min(q.count,a.progress),...(q.daily?{day:typeof a.day==='string'?a.day:''}:{}),bossDone:a.bossDone===true,claimed:a.claimed===true&&a.progress>=q.count}}return out}
-function acceptQuest(id,npc){refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc);if(!q||Object.prototype.hasOwnProperty.call(questStates,id))return false;questStates[id]={progress:q.kind==='reputation'?Math.min(q.count,bountyReputation):0,...(q.daily?{day:bountyDay()}: {})};return true}
+function restoreQuests(raw){const out={};for(const q of questCatalog){const a=raw?.[q.id];if(a&&Number.isInteger(a.progress)&&a.progress>=0)out[q.id]={progress:Math.min(q.count,a.progress),...(q.daily?{day:typeof a.day==='string'?a.day:''}:{}),bossDone:a.bossDone===true,claimed:a.claimed===true&&a.progress>=q.count}}const first=out[firstCommissionId], saved=raw?.[firstCommissionId];
+ if(first?.claimed){
+  first.rewardId=typeof saved.rewardId==='string'&&/^item-[1-9][0-9]*$/.test(saved.rewardId)?saved.rewardId:null;
+  first.finished=saved.finished===true;
+ }
+ return out}
+function acceptQuest(id,npc){refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc);if(!q||Object.prototype.hasOwnProperty.call(questStates,id))return false;if(id===firstCommissionId&&(!firstCommissionEligible||!atFirstCommissionNpc(npc)))return false;
+ questStates[id]={progress:q.kind==='reputation'?Math.min(q.count,bountyReputation):0,...(q.daily?{day:bountyDay()}: {})};
+ if(id===firstCommissionId&&!saveFirstCommission()){
+  delete questStates[id];
+  return false;
+ }
+ return true}
 function questReady(q,a){if(q.kind==='reputation'&&a)a.progress=Math.min(q.count,bountyReputation);return !!a&&a.progress>=q.count&&(!q.boss||a.bossDone===true)&&(!q.checks||q.checks.every(id=>openedChests[id]===true))}
 function questEvent(kind,target,region){refreshDailyQuests();for(const q of questCatalog){const a=questStates[q.id];if(!a||a.claimed||q.map!==region)continue;if(q.kind==='regional'&&kind==='kill'){if(q.boss===target)a.bossDone=true;if(Object.prototype.hasOwnProperty.call(monsterCatalog,target)&&monsterCatalog[target].rank!=='Boss')a.progress=Math.min(q.count,a.progress+1)}else if(q.kind===kind&&q.target===target)a.progress=Math.min(q.count,a.progress+1)}}
-function questStatus(q){const a=questStates[q.id];return !a?'接取任務':a.claimed?'已完成':questReady(q,a)?(questNPC===q.npc?'領取獎勵':'返回交付'):a.progress+'/'+q.count+(q.boss?'｜Boss '+(a.bossDone?'1/1':'0/1'):'')+(q.checks?.length?'｜探索 '+q.checks.filter(id=>openedChests[id]).length+'/'+q.checks.length:'')}
-function claimQuest(id,npc){refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc),a=questStates[id],reward=questRewards[id];if(!q||!a||!reward||a.claimed||!questReady(q,a))return '尚未達成或已領取';if(reward.item&&!createItem(reward.item))return '背包已滿，請清出空間';a.claimed=true;if(q.daily)bountyReputation=Math.min(999999,bountyReputation+(q.target&&monsterCatalog[q.target]?.rank==='Boss'?20:q.target?10:5));if(id==='training'&&sectId)addContribution(20);addSilver(reward.silver);gainExp(reward.exp);const ore=Math.min(999-forgeOre,reward.ore||0);forgeOre+=ore;return '已領取：'+(reward.item?reward.item+'、':'')+reward.silver+'兩'+(ore?'、強化石 '+ore:'')}
-function npcQuestMarker(id){refreshDailyQuests();const rows=questCatalog.filter(q=>q.npc===id);return rows.some(q=>questReady(q,questStates[q.id])&&!questStates[q.id]?.claimed)?'可交付':rows.some(q=>!questStates[q.id])?'有任務':''}
+function questStatus(q){const a=questStates[q.id];return !a?'接取任務':q.id===firstCommissionId&&a.claimed&&!a.finished?'查看獎勵':a.claimed?'已完成':questReady(q,a)?(questNPC===q.npc?'領取獎勵':'返回交付'):a.progress+'/'+q.count+(q.boss?'｜Boss '+(a.bossDone?'1/1':'0/1'):'')+(q.checks?.length?'｜探索 '+q.checks.filter(id=>openedChests[id]).length+'/'+q.checks.length:'')}
+function claimQuest(id,npc){if(id===firstCommissionId)return claimFirstCommission(npc);refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc),a=questStates[id],reward=questRewards[id];if(!q||!a||!reward||a.claimed||!questReady(q,a))return '尚未達成或已領取';if(reward.item&&!createItem(reward.item))return '背包已滿，請清出空間';a.claimed=true;if(q.daily)bountyReputation=Math.min(999999,bountyReputation+(q.target&&monsterCatalog[q.target]?.rank==='Boss'?20:q.target?10:5));if(id==='training'&&sectId)addContribution(20);addSilver(reward.silver);gainExp(reward.exp);const ore=Math.min(999-forgeOre,reward.ore||0);forgeOre+=ore;return '已領取：'+(reward.item?reward.item+'、':'')+reward.silver+'兩'+(ore?'、強化石 '+ore:'')}
+function npcQuestMarker(id){refreshDailyQuests();const rows=questCatalog.filter(q=>q.npc===id&&(q.id!==firstCommissionId||firstCommissionVisible()));return rows.some(q=>questReady(q,questStates[q.id])&&!questStates[q.id]?.claimed)?'可交付':rows.some(q=>!questStates[q.id])?'有任務':''}
+function firstCommissionVisible(){
+ const a=questStates[firstCommissionId];
+ return firstCommissionEligible&&!a?.finished;
+}
+function atFirstCommissionNpc(npc){
+ return npc===firstCommission.npc&&questOpen&&questNPC===npc&&mapId===3&&p.hp>0&&!gameOver;
+}
+function saveFirstCommission(){
+ return window.gameHome?.persist()===true;
+}
+function claimFirstCommission(npc){
+ const a=questStates[firstCommissionId];
+ if(!firstCommissionEligible||!atFirstCommissionNpc(npc)||a?.claimed||!questReady(firstCommission,a))
+  return '尚未達成或已領取';
+ if(inventory.length>=BAG_CAPACITY)return '背包已滿，清出 1 格後可再領。';
+ const name=a460BossWeapon(playerJob);
+ if(itemData[name]?.type!==jobProfile().type)return '目前職業無法領取此獎勵';
+ const previousId=nextItemId;
+ const id=createItem(name,{tier:1,atk:0,def:0,special:null});
+ if(!id)return '無法建立獎勵，請重試';
+ questStates[firstCommissionId]={...a,claimed:true,rewardId:id,finished:false};
+ if(!saveFirstCommission()){
+  inventory.pop();
+  delete itemInstances[id];
+  delete itemQuality[id];
+  nextItemId=previousId;
+  questStates[firstCommissionId]=a;
+  return '存檔失敗，請重讀或重試';
+ }
+ return '已領取：'+name;
+}
+function drawCommissionWeaponIcon(type,x,y){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.fillStyle='#20352e';
+ ctx.fillRect(0,0,26,24);
+ ctx.strokeStyle='#ffe4a6';
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ if(type==='弓'){
+  ctx.moveTo(5,4);ctx.quadraticCurveTo(23,5,19,19);ctx.closePath();
+  ctx.moveTo(6,18);ctx.lineTo(18,6);
+ }else if(type==='長槍'){
+  ctx.moveTo(5,20);ctx.lineTo(18,7);
+  ctx.moveTo(15,8);ctx.lineTo(21,4);ctx.lineTo(19,11);
+ }else{
+  ctx.moveTo(5,20);ctx.lineTo(19,6);
+  ctx.moveTo(7,13);ctx.lineTo(12,18);
+  ctx.moveTo(9,13);ctx.lineTo(17,5);ctx.lineTo(21,4);ctx.lineTo(20,8);ctx.lineTo(12,16);
+ }
+ ctx.stroke();
+ ctx.restore();
+}
+function openFirstCommissionReward(){
+ const a=questStates[firstCommissionId];
+ if(!a?.claimed||a.finished)return;
+ const index=inventory.indexOf(a.rewardId);
+ if(index<0){questNotice='獎勵已不在背包';return;}
+ questOpen=false;
+ bagOpen=true;
+ combatMenuExpanded=true;
+ bagTab='gear';
+ bagPage=Math.floor(index/4);
+ bagSelected=a.rewardId;
+ pendingDiscard=null;
+ bagNotice='比較並裝備'+baseName(a.rewardId);
+ resetJoy();
+}
+function finishFirstCommission(equip=false){
+ const a=questStates[firstCommissionId];
+ if(!a?.claimed||a.finished)return false;
+ const previous=equipped;
+ if(equip){
+  if(!inventory.includes(a.rewardId)||!canEquipWeapon(a.rewardId))return false;
+  equipWeapon(a.rewardId);
+ }
+ questStates[firstCommissionId]={...a,finished:true};
+ if(!saveFirstCommission()){
+  questStates[firstCommissionId]=a;
+  equipped=previous;
+  bagNotice=questNotice='存檔失敗，請重讀或重試';
+  return false;
+ }
+ questNotice='回秦遠的委託清單查看赤松除患';
+ bagNotice=equip?'已裝備：'+baseName(a.rewardId)+'　› '+questNotice:questNotice;
+ return true;
+}
+function firstCommissionNextMap(map=mapId){
+ const a=questStates[firstCommissionId];
+ if(!firstCommissionVisible()||a?.claimed)return null;
+ if(!a)return map===2?3:null;
+ if(map>=7&&map<=9)return map-1;
+ const route=[3,2,4,5,6];
+ const index=route.indexOf(map);
+ return index<0?null:route[index+(a.progress>=firstCommission.count?-1:1)]??null;
+}
+function firstCommissionHint(){
+ if(!firstCommissionVisible())return '';
+ const a=questStates[firstCommissionId];
+ let goal='';
+ if(a?.claimed)goal=inventory.includes(a.rewardId)?'打開背包，比較並裝備'+baseName(a.rewardId):'獎勵已不在背包';
+ else if(a)goal=a.progress>=3?'3/3，回竹林村找秦遠領獎':'赤松林狩獵 '+a.progress+'/3';
+ else if(mapId===2)return '沿黑風山寨外圍西側入口返回竹林村';
+ else if(mapId===3)return '找秦遠接取赤松試鋒';
+ const next=firstCommissionNextMap();
+ return goal+(next?'　› '+worldMaps[next].name:'');
+}
 function openQuests(npc=null){questNPC=npc;questPage=0;questOpen=true;questNotice='';npcDialogue=null;resetJoy()}
 function questLastPage(rows){return Math.max(0,Math.ceil(rows.length/3)-1)}
 function questRows(){
  refreshDailyQuests();
- const rows=questCatalog.filter(q=>questNPC?q.npc===questNPC:Object.prototype.hasOwnProperty.call(questStates,q.id));
+ const rows=questCatalog.filter(q=>{
+  if(q.id===firstCommissionId&&!firstCommissionVisible())return false;
+  return questNPC?q.npc===questNPC:Object.prototype.hasOwnProperty.call(questStates,q.id);
+ });
  questPage=Math.min(questPage,questLastPage(rows));
  return rows;
 }
@@ -385,11 +513,29 @@ function questTap(q){
  }
  const i=Math.floor((q.y-195)/100);
  const a=rows[questPage*3+i];
- if(questNPC&&a&&q.x>=280&&q.x<=1000&&q.y>=195&&((q.y-195)%100)<90&&i>=0&&i<3){
-  questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':'無法接取';
+ if(!a||q.x<280||q.x>1000||q.y<195||((q.y-195)%100)>=90||i<0||i>=3)return;
+ if(a.id===firstCommissionId&&questStates[a.id]?.claimed){
+  if(q.x>=785&&(q.y-195)%100>=49)finishFirstCommission();
+  else if(q.x>=785)openFirstCommissionReward();
+ }else if(questNPC){
+  questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':a.id===firstCommissionId?'無法接取，請確認存檔':'無法接取';
  }
 }
-function drawQuests(){const rows=questRows();ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,110,780,460,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 25px sans-serif';ctx.fillText(questNPC?'委託任務':'任務追蹤',280,155);ctx.fillText('關閉 ×',910,155);ctx.font='17px sans-serif';ctx.fillText(bountyRank()+'｜聲望 '+bountyReputation,530,155,360);rows.slice(questPage*3,questPage*3+3).forEach((q,i)=>{const y=195+i*100;hudPanel(280,y,720,90,false);ctx.font='bold 22px sans-serif';ctx.fillText(q.title,300,y+28);ctx.font='18px sans-serif';ctx.fillText(q.description,300,y+51,470);const reward=questRewards[q.id];ctx.font='15px sans-serif';ctx.fillText('獎勵：經驗 '+reward.exp+'｜銀兩 '+reward.silver+'｜'+(reward.item||'強化石 '+reward.ore),300,y+76,480);ctx.font='18px sans-serif';hudPanel(785,y+12,205,64,false);ctx.fillStyle='#f4ddb0';ctx.fillText(questStatus(q),795,y+49,185)});ctx.font='18px sans-serif';ctx.fillText(questNotice||(!rows.length?'尚未接取任務':'目標達成後等待交付'),280,540,400);if(rows.length>3){ctx.fillText('上一頁',700,540);ctx.fillText('下一頁',900,540)}ctx.restore()}
+function drawQuests(){const rows=questRows();ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,110,780,460,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 25px sans-serif';ctx.fillText(questNPC?'委託任務':'任務追蹤',280,155);ctx.fillText('關閉 ×',910,155);ctx.font='17px sans-serif';ctx.fillText(bountyRank()+'｜聲望 '+bountyReputation,530,155,360);rows.slice(questPage*3,questPage*3+3).forEach((q,i)=>{const y=195+i*100;hudPanel(280,y,720,90,false);ctx.fillStyle='#fff1d6';ctx.font='bold 22px sans-serif';ctx.fillText(q.title,300,y+28);ctx.font='18px sans-serif';ctx.fillText(q.id===firstCommissionId&&questStates[q.id]?.claimed?firstCommissionHint():q.description,300,y+51,470);const reward=questRewards[q.id];ctx.font='15px sans-serif';ctx.fillText(q.id===firstCommissionId?'獎勵：良品 '+a460BossWeapon(playerJob):'獎勵：經驗 '+reward.exp+'｜銀兩 '+reward.silver+'｜'+(reward.item||'強化石 '+reward.ore),300,y+76,480);ctx.font='18px sans-serif';ctx.fillStyle='#f4ddb0';if(q.id===firstCommissionId&&questStates[q.id]?.claimed){
+ hudPanel(785,y+12,205,34,false);
+ hudPanel(785,y+49,205,34,false);
+ ctx.fillStyle='#f4ddb0';ctx.font='bold 18px sans-serif';
+ ctx.fillText('查看獎勵',795,y+35,185);
+ ctx.fillText('保留目前武器',795,y+72,185);
+ }else{
+ hudPanel(785,y+12,205,64,false);
+ ctx.fillStyle='#f4ddb0';
+ ctx.fillText(questStatus(q),795,y+49,185);
+ }});ctx.font='18px sans-serif';ctx.fillText(questNotice||(!rows.length?'尚未接取任務':'目標達成後等待交付'),280,540,400);
+ if(rows[0]?.id===firstCommissionId&&level<11&&!questStates[firstCommissionId]?.claimed){
+  ctx.font='15px sans-serif';
+  ctx.fillText('赤松林建議 Lv.11–13。可先完成山寨巡查和實戰磨練，再繼續前往。',280,560,690);
+ }if(rows.length>3){ctx.fillText('上一頁',700,540);ctx.fillText('下一頁',900,540)}ctx.restore()}
 let npcDialogue=null,silver=0,shopOpen=false,shopMode='buy',shopPage=0,shopNotice='',shopPending=null;
 function safeSilver(n){return Number.isSafeInteger(n)&&n>=0?Math.min(n,999999999):0}
 function addSilver(n){silver=safeSilver(Math.min(999999999,silver+n))}
@@ -420,12 +566,12 @@ function npcAt(id,player,q){if(id!==3)return null;return villageNPCs.find(n=>Mat
 function openNPC(n){if(!n)return false;npcDialogue={id:n.id,index:0};resetJoy();return true}
 function advanceNPC(){if(!npcDialogue)return;const n=villageNPCs.find(n=>n.id===npcDialogue.id);if(!n||++npcDialogue.index>=n.lines.length){if(n?.id==='merchant')openShop();else if(n?.id==='mentor')openSect();else if(n?.id==='elder'||n?.id==='traveler')openQuests(n.id);else npcDialogue=null;}resetJoy()}
 function drawVillageNPCs(){if(mapId!==3)return;ctx.save();ctx.textAlign='center';for(const n of villageNPCs){ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(n.x,n.y+26,23,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=n.color;ctx.fillRect(n.x-16,n.y-20,32,45);ctx.fillStyle='#d8b995';ctx.beginPath();ctx.arc(n.x,n.y-31,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff1cf';ctx.font='bold 18px sans-serif';ctx.fillText(n.name,n.x,n.y-66);ctx.font='14px sans-serif';ctx.fillText(n.role,n.x,n.y-48);let marker='';try{marker=npcQuestMarker(n.id)}catch(error){if(!drawVillageNPCs.markerError){drawVillageNPCs.markerError=true;console.error('Village quest marker',error)}}if(marker){ctx.fillStyle='#ffdf76';ctx.fillText(marker,n.x,n.y-88)}}const n=nearbyNPC(mapId,p);if(n){hudPanel(535,540,210,54,true);ctx.fillStyle='#fff1cf';ctx.font='bold 20px sans-serif';ctx.fillText('交談：'+n.name,640,574)}ctx.restore()}
-function drawNPCDialogue(){const n=villageNPCs.find(n=>n.id===npcDialogue?.id);if(!n)return;ctx.save();ctx.fillStyle='#000a';ctx.fillRect(0,0,W,H);hudPanel(240,240,800,280,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 26px sans-serif';ctx.fillText(n.name+'｜'+n.role,275,285);ctx.fillText('關閉 ×',910,285);ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText(n.lines[npcDialogue.index],275,360,730);hudPanel(805,430,195,60,false);ctx.textAlign='center';ctx.fillText(npcDialogue.index+1<n.lines.length?'繼續對話':n.id==='merchant'?'開啟商店':n.id==='mentor'?'拜師學藝':'查看任務',902,468);ctx.restore()}
+function drawNPCDialogue(){const n=villageNPCs.find(n=>n.id===npcDialogue?.id);if(!n)return;ctx.save();ctx.fillStyle='#000a';ctx.fillRect(0,0,W,H);hudPanel(240,240,800,280,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 26px sans-serif';ctx.fillText(n.name+'｜'+n.role,275,285);ctx.fillText('關閉 ×',910,285);ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText(n.lines[npcDialogue.index],275,360,730);hudPanel(805,430,195,60,false);ctx.fillStyle='#fff1d6';ctx.textAlign='center';ctx.fillText(npcDialogue.index+1<n.lines.length?'繼續對話':n.id==='merchant'?'開啟商店':n.id==='mentor'?'拜師學藝':'查看任務',902,468);ctx.restore()}
 let worldMapOpen=false;
 const worldMapOrder=[1,3,2,4,5,6,7,8,9];
 const worldMapLevels={1:'Lv.1–5',2:'Lv.4–5',3:'安全區',4:'Lv.6–8',5:'Lv.8–12',6:'Lv.11–13',7:'Lv.14–18',8:'Lv.18–21',9:'Lv.22–25'};
 function worldMapRows(id){return worldMapOrder.map(key=>({key,name:worldMaps[key].name,level:worldMapLevels[key],current:key===id,adjacent:!!worldMaps[id]?.portals?.some(a=>a.to===key)}))}
-function drawWorldMap(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(280,120,720,470,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);worldMapRows(mapId).forEach((r,i)=>{const y=180+i*41;ctx.fillStyle=r.current?'#355f52':'#29343d';ctx.fillRect(310,y,660,37);ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(r.name,330,y+27);ctx.font='18px sans-serif';ctx.fillText(r.level,590,y+27);ctx.fillText(r.current?'目前位置':r.adjacent?'相鄰區域':'',810,y+27)});ctx.font='16px sans-serif';ctx.fillText('請步行至地圖入口，地圖僅供查閱。',310,558);ctx.restore()}
+function drawWorldMap(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(280,120,720,470,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);worldMapRows(mapId).forEach((r,i)=>{const y=180+i*41;ctx.fillStyle=r.current?'#355f52':'#29343d';ctx.fillRect(310,y,660,37);ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(r.name,330,y+27);ctx.font='18px sans-serif';ctx.fillText(r.level,590,y+27);ctx.fillText(r.current?'目前位置':r.key===firstCommissionNextMap()?'› 任務下一站':r.adjacent?'相鄰區域':'',810,y+27)});ctx.font='16px sans-serif';ctx.fillText(firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。',310,570,640);ctx.restore()}
 const combatMenuIcons=[
   {id:'map',x:834,label:'地圖'},
   {id:'character',x:928,label:'返回角色'},
@@ -468,7 +614,11 @@ function toggleCombatMenu(point){
   martialOpen=menu.id==='martial'&&!martialOpen;
   statsOpen=false;
   bagOpen=menu.id==='bag'&&!bagOpen;
-  if(menu.id==='bag'){bagNotice='';bagSelected=null;pendingDiscard=null;}
+  if(menu.id==='bag'){
+    bagNotice='';bagSelected=null;pendingDiscard=null;
+    if(bagOpen&&questStates[firstCommissionId]?.claimed&&!questStates[firstCommissionId].finished)
+      openFirstCommissionReward();
+  }
   if(martialOpen&&martialTab!=='light')martialTab=jobProfile().tab;
   resetJoy();
   return true;
@@ -482,7 +632,7 @@ c.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedT
     statsOpen=false;bagOpen=true;bagNotice='';
   }
   continue;
-}if(bagOpen){if(!pendingDiscard){const tab=bagTabAt(q);if(tab){bagTab=tab;bagSelected=null;bagNotice='';continue}if(bagTab!=='gear'){supplyTap(q);continue}}if(pendingDiscard){if(q.y>=540&&q.y<=580&&q.x>=650&&q.x<=850)confirmDiscard();else{pendingDiscard=null;bagNotice='已取消丟棄'}continue}if(q.x>=925&&q.x<=1230&&q.y>=450&&q.y<=498){const a=compareGear(bagSelected);if(a?.compatible&&(!a.active||itemDef(bagSelected).slot))equipItem(bagSelected);continue}if(q.y>=235&&q.y<268){bagSelected=null;if(q.x>=550&&q.x<=730)sortBag();if(q.x>=425&&q.x<525)bagPage=Math.max(0,bagPage-1);if(q.x>=755&&q.x<=855)bagPage=Math.min(Math.max(0,Math.ceil(inventory.length/4)-1),bagPage+1)}else if(q.x>=425&&q.x<=855&&q.y>=270&&q.y<518){let i=Math.floor((q.y-270)/62);if((q.y-270)%62<52&&bagItems()[i]){if(q.x>=805)requestDiscard(bagItems()[i]);else {bagSelected=bagItems()[i];bagNotice='請查看右側能力比較'}}}continue}if(gameOver){if(q.x>=480&&q.x<=800&&q.y>=500&&q.y<=610)retry();continue}if(q.x<430&&q.y>360&&joy.id===null){joy.id=t.identifier;joy.x=q.x;joy.y=q.y;updateJoy()}else for(const b of buttons)if(hitBtn(q,b)){if(b.type==='atk')attack();if(b.type==='dodge')dodge();if(b.type==='skill')skill();if(b.type==='secondary')castSecondary()}}},{passive:false});c.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joy.id){let q=pos(t);joy.x=q.x;joy.y=q.y;updateJoy()}},{passive:false});function releaseTouches(e){e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joy.id)resetJoy()}c.addEventListener('touchend',releaseTouches,{passive:false});c.addEventListener('touchcancel',releaseTouches,{passive:false});addEventListener('blur',resetJoy);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetJoy()});
+}if(bagOpen){if(!pendingDiscard){const tab=bagTabAt(q);if(tab){bagTab=tab;bagSelected=null;bagNotice='';continue}if(bagTab!=='gear'){supplyTap(q);continue}}if(pendingDiscard){if(q.y>=540&&q.y<=580&&q.x>=650&&q.x<=850)confirmDiscard();else{pendingDiscard=null;bagNotice='已取消丟棄'}continue}if(q.x>=925&&q.x<=1230&&q.y>=450&&q.y<=498){const a=compareGear(bagSelected);const first=questStates[firstCommissionId];if(first?.claimed&&!first.finished&&bagSelected===first.rewardId&&a?.compatible)finishFirstCommission(true);else if(a?.compatible&&(!a.active||itemDef(bagSelected).slot))equipItem(bagSelected);continue}if(q.y>=235&&q.y<268){bagSelected=null;if(q.x>=550&&q.x<=730)sortBag();if(q.x>=425&&q.x<525)bagPage=Math.max(0,bagPage-1);if(q.x>=755&&q.x<=855)bagPage=Math.min(Math.max(0,Math.ceil(inventory.length/4)-1),bagPage+1)}else if(q.x>=425&&q.x<=855&&q.y>=270&&q.y<518){let i=Math.floor((q.y-270)/62);if((q.y-270)%62<52&&bagItems()[i]){if(q.x>=805)requestDiscard(bagItems()[i]);else {bagSelected=bagItems()[i];bagNotice='請查看右側能力比較'}}}continue}if(gameOver){if(q.x>=480&&q.x<=800&&q.y>=500&&q.y<=610)retry();continue}if(q.x<430&&q.y>360&&joy.id===null){joy.id=t.identifier;joy.x=q.x;joy.y=q.y;updateJoy()}else for(const b of buttons)if(hitBtn(q,b)){if(b.type==='atk')attack();if(b.type==='dodge')dodge();if(b.type==='skill')skill();if(b.type==='secondary')castSecondary()}}},{passive:false});c.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joy.id){let q=pos(t);joy.x=q.x;joy.y=q.y;updateJoy()}},{passive:false});function releaseTouches(e){e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joy.id)resetJoy()}c.addEventListener('touchend',releaseTouches,{passive:false});c.addEventListener('touchcancel',releaseTouches,{passive:false});addEventListener('blur',resetJoy);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetJoy()});
 function impact(x,y){fx.push({x,y,t:.22,max:.22});shake=Math.max(shake,7);flash=.05}function a460BossWeapon(job){return ({'劍俠':'青鋼長劍','遊俠':'青木長弓','武者':'精鐵長槍'})[job]||'青鋼長劍'}
 const monsterDropSlots={bandit:['身體','手部','腳部'],scout:['腳部','腰部'],archer:['手部','頸部'],veteran:['頸部','戒指'],guard:['頭部','身體','腰部'],captain:['頭部','戒指','頸部']};
 function monsterDropBase(e,random=Math.random){const slots=monsterDropSlots[e.monsterId]||monsterDropSlots[e.archer?'archer':'bandit'];const pool=Object.keys(itemData).filter(n=>itemData[n].tier===0&&(slots.includes(itemData[n].slot)||itemData[n].type===jobProfile().type));return pool[Math.floor(random()*pool.length)]||jobProfile().starter}
@@ -495,7 +645,9 @@ function tickHuntingRespawn(dt){if(!isHuntingMap(mapId))return;for(const e of en
 let groundDrops=[];
 function queueDrop(drop){groundDrops.push(drop)}
 function pickupGroundDrops(){for(const drop of groundDrops){if(drop.picked||dist(p,drop)>=55)continue;const acquired=createItem(drop.name,drop.quality);if(!acquired){bagNotice='背包已滿，請卸下並丟棄不需要的裝備';continue}drop.picked=true;questEvent('collect','equipment',mapId);score+=25;fx.push({x:p.x,y:p.y,t:.8,max:.8,pick:true,name:drop.name})}groundDrops=groundDrops.filter(d=>!d.picked)}
-function damageEnemy(e,dmg,kb,down){if(e.hp<=0||e.returning)return;if(isHuntingMap(mapId))e.alert=true;const profile=monsterProfile(e);dmg=Math.max(1,combatCrit(dmg)-profile.defense);const actual=Math.min(e.hp,dmg);e.hp-=dmg;const heal=Math.floor(actual*specialTotal('leech')/100);if(heal>0&&p.hp>0)p.hp=Math.min(p.max,p.hp+heal);e.hit=.11;e.down=Math.max(e.down,down);e.x+=kb;keepOnRoad(e,e.boss?52:43,55,1225);impact(e.x,e.y);fx.push({x:e.x,y:e.y-55,t:.7,max:.7,damage:true,value:dmg});if(e.hp<=0){if(isHuntingMap(mapId))e.respawn=e.boss?120:12;const oldOre=forgeOre;if(awardOre(profile.rank))fx.push({x:e.x,y:e.y-70,t:1,max:1,message:'強化石 +'+(forgeOre-oldOre),ore:true});trialKill(e.monsterId,mapId);questEvent('kill',e.monsterId,mapId);score+=profile.score;addSilver(Math.max(1,Math.floor(profile.exp/2)));gainExp(profile.exp);fx.push({x:e.x,y:e.y,t:.6,max:.6,death:true});if(e.monsterId==='rarePine'||e.monsterId==='rareCliff'){queueDrop(rareLoot(e))}else if(e.monsterId==='fieldBoss'){queueDrop(makeFieldBossLoot(e))}else if(e.monsterId==='frostBoss'||e.monsterId==='moonBoss'){const name=(e.monsterId==='frostBoss'?frostWeapons:moonWeapons)[playerJob];if(Math.random()<(e.monsterId==='moonBoss'?.08:.12))queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:3,def:0},boss:false,picked:false})}else if(e.monsterId==='cliffBoss'){if(Math.random()<.18)queueDrop({x:e.x,y:e.y,name:cliffWeapons[playerJob],quality:{tier:4,atk:2,def:0},boss:false,picked:false})}else if(e.boss){bossDefeated=true;loot=makeNamedLoot(e,true)}else if(mapId>=6&&mapId<=9&&Math.random()<(mapId===9?.008:mapId===8?.015:.035)){const name=regionalDrop(mapId);queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:0,def:1},boss:false,picked:false})}else if(Math.random()<profile.dropRate)queueDrop(makeNamedLoot(e,false))}}
+function damageEnemy(e,dmg,kb,down){if(e.hp<=0||e.returning)return;if(isHuntingMap(mapId))e.alert=true;const profile=monsterProfile(e);dmg=Math.max(1,combatCrit(dmg)-profile.defense);const actual=Math.min(e.hp,dmg);e.hp-=dmg;const heal=Math.floor(actual*specialTotal('leech')/100);if(heal>0&&p.hp>0)p.hp=Math.min(p.max,p.hp+heal);e.hit=.11;e.down=Math.max(e.down,down);e.x+=kb;keepOnRoad(e,e.boss?52:43,55,1225);impact(e.x,e.y);fx.push({x:e.x,y:e.y-55,t:.7,max:.7,damage:true,value:dmg});if(e.hp<=0){if(isHuntingMap(mapId))e.respawn=e.boss?120:12;const oldOre=forgeOre;if(awardOre(profile.rank))fx.push({x:e.x,y:e.y-70,t:1,max:1,message:'強化石 +'+(forgeOre-oldOre),ore:true});trialKill(e.monsterId,mapId);const firstProgress=questStates[firstCommissionId]?.progress;questEvent('kill',e.monsterId,mapId);score+=profile.score;addSilver(Math.max(1,Math.floor(profile.exp/2)));gainExp(profile.exp);fx.push({x:e.x,y:e.y,t:.6,max:.6,death:true});if(e.monsterId==='rarePine'||e.monsterId==='rareCliff'){queueDrop(rareLoot(e))}else if(e.monsterId==='fieldBoss'){queueDrop(makeFieldBossLoot(e))}else if(e.monsterId==='frostBoss'||e.monsterId==='moonBoss'){const name=(e.monsterId==='frostBoss'?frostWeapons:moonWeapons)[playerJob];if(Math.random()<(e.monsterId==='moonBoss'?.08:.12))queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:3,def:0},boss:false,picked:false})}else if(e.monsterId==='cliffBoss'){if(Math.random()<.18)queueDrop({x:e.x,y:e.y,name:cliffWeapons[playerJob],quality:{tier:4,atk:2,def:0},boss:false,picked:false})}else if(e.boss){bossDefeated=true;loot=makeNamedLoot(e,true)}else if(mapId>=6&&mapId<=9&&Math.random()<(mapId===9?.008:mapId===8?.015:.035)){const name=regionalDrop(mapId);queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:0,def:1},boss:false,picked:false})}else if(Math.random()<profile.dropRate)queueDrop(makeNamedLoot(e,false));
+ if(questStates[firstCommissionId]?.progress!==firstProgress)saveFirstCommission();
+ }}
 function shootBow(){p.attT=.42;rangerRapid=false;combo=0;comboT=0;let targets=enemies.filter(e=>e.hp>0),target=null,best=9999;targets.forEach(e=>{let dx=e.x-p.x;if(dx*p.face>-20){let d=dist(p,e);if(d<best&&d<650){best=d;target=e}}});let dx=p.face,dy=0;if(target){dx=target.x-p.x;dy=target.y-p.y;let d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;p.face=dx>=0?1:-1}rangerShotFace=p.face;projectiles.push({x:p.x+p.face*32,y:p.y-8,dx,dy,speed:720,life:1.05,dmg:9+atkBonus()+levelAtk()+agiAtk()});fx.push({x:p.x+35*p.face,y:p.y-8,t:.18,max:.18,bow:true})}
 function spearAttack(){p.attT=.48;spearmanSweep=false;spearmanAttackFace=p.face;combo=0;comboT=0;fx.push({x:p.x,y:p.y,t:.35,max:.35,spear:true,face:p.face});let dmg=15+atkBonus()+levelAtk()+spearStatAtk();enemies.forEach(e=>{let front=(e.x-p.x)*p.face;if(e.hp>0&&front>-20&&front<190&&Math.abs(e.y-p.y)<95)damageEnemy(e,dmg,p.face*48,.25)})}
 function attack(){if(p.attT>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;if(weaponType()==='弓'){shootBow();return}if(weaponType()==='長槍'){spearAttack();return}combo=0;comboT=0;comboPop=0;p.attT=.2;swordAttackStage=1;swordAttackFace=p.face;fx.push({x:p.x,y:p.y,t:.2,max:.2,big:false,face:p.face});const range=98,dmg=13+atkBonus()+levelAtk()+strAtk();enemies.forEach(e=>{if(e.hp>0&&Math.abs(e.y-p.y)<72&&((e.x-p.x)*p.face)>-15&&Math.abs(e.x-p.x)<range)damageEnemy(e,dmg,p.face*32,.13)})}function secondaryConfig(){return playerJob==='劍俠'?{key:'qidi',path:swordPath,prior:'peidao',label:'啟滌\n劍法'}:playerJob==='遊俠'?{key:'cloud',path:bowPath,prior:'rapid',label:'穿雲箭'}:{key:'thrust',path:spearPath,prior:'sweep',label:'破陣突刺'}}
@@ -1505,6 +1657,12 @@ function drawCombatHUD(){
   ctx.fillText(mapId===1?stageLabel():worldMaps[mapId]?.name||'未知區域',403,50,376);
   ctx.fillStyle='#d7dfcf';ctx.font='16px sans-serif';
   ctx.fillText('敵人 '+enemies.filter(e=>e.hp>0).length+'　·　戰利值 '+score,403,77,376);
+  const commissionHint=firstCommissionHint();
+  if(commissionHint&&!win&&!gameOver&&!bagOpen&&!statsOpen&&!martialOpen&&!worldMapOpen&&!npcDialogue&&!questOpen&&!shopOpen&&!sectOpen){
+    hudPanel(387,100,408,35);
+    ctx.fillStyle='#fff2d6';ctx.font='bold 18px sans-serif';
+    ctx.fillText('› '+commissionHint,403,124,376);
+  }
   const type=weaponType();
   ctx.restore();
   if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen)return;
@@ -1549,7 +1707,7 @@ drawCombatHUD();if(win){ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);ctx.fillStyl
 function resetA459NewCharacter(name,job){
  if(!jobProfiles[job])throw Error('職業不正確');
  rapidCastHits=null;
- playerName=name;playerJob=job;regionStates={};openedChests={};chestNoticeT=0;silver=0;enhancement={};forgeOre=0;potions={'金創藥':3,'回春丹':0};potionCD=0;shopOpen=false;shopPending=null;questStates={};bountyReputation=0;bountyLastDay='';questOpen=false;questNPC=null;sectId=null;sectOpen=false;sectArt=null;sectContribution=0;sectTrial=null;highTrial=null;sectRedeemed=false;
+ playerName=name;playerJob=job;regionStates={};openedChests={};chestNoticeT=0;silver=0;enhancement={};forgeOre=0;potions={'金創藥':3,'回春丹':0};potionCD=0;shopOpen=false;shopPending=null;questStates={};firstCommissionEligible=true;bountyReputation=0;bountyLastDay='';questOpen=false;questNPC=null;sectId=null;sectOpen=false;sectArt=null;sectContribution=0;sectTrial=null;highTrial=null;sectRedeemed=false;
  level=1;exp=0;stats={strength:10,vitality:10,agility:10,inner:10};
  statPoints=0;martialPoints=0;score=0;
  swordPath={yude:1,peidao:0,qidi:0};equippedSword='yude';secondarySkill=null;secondaryCD=0;
@@ -1577,7 +1735,7 @@ window.jianghuGame = {
   level,exp,stats,statPoints,martialPoints,inventory,equipped,gear:{...gear},itemQuality:JSON.parse(JSON.stringify(itemQuality)),itemInstances:{...itemInstances},nextItemId,
   swordPath,bowPath,spearPath,lightPath,martialGrowth,
   equippedSword,equippedBow,equippedSpear,equippedLight,martialTab,secondarySkill,
-  mapId,stage,score,enemies,loot,groundDrops,regionStates:copyRegion(regionStates),silver,openedChests:{...openedChests},enhancement:{...enhancement},forgeOre,potions:{...potions},potionCD,questStates:copyRegion(questStates),bountyReputation,bountyLastDay,sectId,sectArt,sectContribution,sectRedeemed,sectTrial:sectTrial?{...sectTrial}:null,highTrial:highTrial?{...highTrial}:null,win,gameOver,bossSpawned,bossDefeated
+  mapId,stage,score,enemies,loot,groundDrops,regionStates:copyRegion(regionStates),silver,openedChests:{...openedChests},enhancement:{...enhancement},forgeOre,potions:{...potions},potionCD,questStates:copyRegion(questStates),firstCommissionEligible,bountyReputation,bountyLastDay,sectId,sectArt,sectContribution,sectRedeemed,sectTrial:sectTrial?{...sectTrial}:null,highTrial:highTrial?{...highTrial}:null,win,gameOver,bossSpawned,bossDefeated
  }; },
  savedStage(save) {
   if (Number.isInteger(save.stage) && chapterStages[save.stage - 1]) return save.stage;
@@ -1603,6 +1761,10 @@ window.jianghuGame = {
   for(const key of Object.keys(martialGrowth)) {
    const g=martialGrowth[key];Object.assign(g,createGrowth(g.tab,g.tier,g.trial,1));if(save.martialGrowth?.[key])Object.assign(g,save.martialGrowth[key]);
   }
+  firstCommissionEligible=Boolean(questStates[firstCommissionId])||(
+   typeof save.firstCommissionEligible==='boolean'?save.firstCommissionEligible:
+   !questStates.pineRegion&&mapId<7&&![7,8,9].some(id=>Object.hasOwn(regionStates,id))
+  );
   highTrial=restoreHighTrial(save.highTrial);
   refreshDailyQuests();
   normalizeEquippedWeapon();

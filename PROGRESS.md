@@ -10,4 +10,6 @@
 | A4-73 部門協作啟動 | 確認 `36310b3` 的現版回歸通過。A4-73 已排定企劃、程式、美術及 QA。下一項可執行工作為 #8。 | [候選 Actions](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/actions/runs/47543984504)，#4 待 iPhone 實機，#7–#11 待交付 |
 | A4-73 企劃交接 | [首趟委託規格](docs/A4-73-first-commission-spec.md) 已定稿。赤松林 3 隻、三職各一把固定良品武器、滿包延後領取及一次性存檔規則。 | #8，依 `835db3d` 核對既有任務與武器。71 項既有邏輯回歸及 [整合基準 Actions](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/actions/runs/47547150820) 通過。#9 接續流程，#10 定稿版面，#11 驗證候選。#4 iPhone 實機仍待確認。 |
 
+| A4-73 實作候選 | 赤松試鋒接取、導航、三職武器、領獎存檔與四態介面已完成。 | #9–#11，觸控版面見 [四態對照](docs/A4-73-touch-layout.md)，本地測試見 QA_REPORT.md。待候選 CI 及集中 iPhone 驗收。 |
+
 每批補上提交、相關 Issue、通過項目、待驗證結果及下一項可執行任務。詳細狀態以對應 Issue 為準。

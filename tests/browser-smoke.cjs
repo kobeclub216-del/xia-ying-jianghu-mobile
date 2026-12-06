@@ -265,8 +265,172 @@ async function run() {
     assert.equal(await value('questStates.pineRegion.claimed'), true);
     assert.equal(await value('bountyReputation'), 5);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), legacyKey), 'legacy-fixture');
+    // A4-73: exercise the actual canvas controls with isolated character saves.
+    const first = 'firstPineCommission';
+    const create = async (name, job) => {
+      await page.getByRole('button', {name: '建立角色', exact: true}).first().tap();
+      await page.locator('#nameInput').fill(name);
+      await page.locator('.classBtn').filter({hasText: job}).tap();
+      await page.locator('#startBtn').tap();
+      await page.locator('#game').waitFor({state: 'visible'});
+    };
+    const reloadCharacter = async name => {
+      await page.reload();
+      await page.locator('#homeContinue').tap();
+      await page.getByRole('article').filter({hasText: name}).getByRole('button', {name: '進入江湖', exact: true}).tap();
+      await page.locator('#game').waitFor({state: 'visible'});
+    };
+    const talkToTraveler = async () => {
+      await value('p.x=1050; p.y=300');
+      await tap(1050, 250);
+      await tap(910, 460);
+      await tap(910, 460);
+      assert.equal(await value('questRows()[0].id'), first);
+    };
+    const screenshot = async name => {
+      if (!process.env.GAME_TEST_SHOTS) return;
+      await value('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+      await page.screenshot({path: process.env.GAME_TEST_SHOTS + '/' + name + '.png'});
+    };
+    const commission = () => value('questStates.firstPineCommission');
+    const wallet = () => value('[silver,exp,forgeOre,bountyReputation,martialPoints,sectContribution]');
+
+    // Reuse the existing fresh second slot, then create the remaining two classes
+    // in its place after verifying each character independently.
+    await returnToSlots();
+    await page.getByRole('article').filter({hasText: '獨立存檔'}).getByRole('button', {name: '進入江湖', exact: true}).tap();
+    for (const [name, job, weapon, atk] of [
+      ['獨立存檔', '劍俠', '青鋼長劍', 9],
+      ['赤松弓', '遊俠', '青木長弓', 8],
+      ['赤松槍', '武者', '精鐵長槍', 10]
+    ]) {
+      if (job !== '劍俠') await create(name, job);
+      assert.equal(await commission(), undefined);
+      const starterAtk = await value('itemStat(equipped,"atk")');
+      await value('enterVillage(); questEvent("kill","raider",6)');
+      await talkToTraveler();
+      if (job === '劍俠') await screenshot('01-accept');
+      await chooseQuest(first);
+      assert.equal((await commission()).progress, 0);
+      await reloadCharacter(name);
+      await tap(1210, 57);
+      await tap(834, 57);
+      assert.equal(await value('firstCommissionNextMap()'), 2);
+      if (job === '劍俠') await screenshot('02-en-route');
+      await tap(950, 145);
+
+      await value('enterHuntingMap(6); enemies=[]; questEvent("kill","raider",7); questEvent("kill","cliffBoss",6); questEvent("collect","equipment",6)');
+      assert.equal((await commission()).progress, 0);
+      for (const [index, id] of ['raider','marksman','rarePine'].entries()) {
+        await page.evaluate(id => {
+          const enemy = makeHuntingEnemy(id,p.x+35,p.y,10);
+          enemies=[enemy];
+          enemy.hp=1;
+          enemy.down=10;
+          const roll=Math.random;
+          Math.random=()=>0.99;
+          try { damageEnemy(enemy,30,0,0); damageEnemy(enemy,30,0,0); }
+          finally { Math.random=roll; }
+        }, id);
+        assert.equal((await commission()).progress, index+1);
+        if (job === '劍俠') await reloadCharacter(name);
+      }
+      assert.equal(await value('firstCommissionNextMap()'), 5);
+      assert.equal(await value('firstCommissionNextMap(9)'), 8);
+      if (job === '劍俠') {
+        await tap(1210, 57);
+        await tap(834, 57);
+        await screenshot('03-return');
+        await tap(950, 145);
+      }
+      await value('enterVillage()');
+      if (job === '劍俠') {
+        await value('while(inventory.length<80)createItem("粗製鐵劍"); gameHome.persist()');
+        await talkToTraveler();
+        await chooseQuest(first);
+        assert.match(await value('questNotice'), /背包已滿/);
+        await reloadCharacter(name);
+        assert.equal((await commission()).claimed, false);
+        assert.equal(await value('inventory.length'), 80);
+        await value('discardItem(inventory.at(-1)); gameHome.persist()');
+      }
+      await talkToTraveler();
+      if (job === '劍俠') {
+        await value('window.originalStoreWrite=Storage.prototype.setItem; Storage.prototype.setItem=function(){throw Error("測試拒絕寫入")}');
+        await chooseQuest(first);
+        assert.match(await value('questNotice'), /存檔失敗/);
+        assert.equal(await value('inventory.length'), 79);
+        assert.equal((await commission()).claimed, false);
+        await value('Storage.prototype.setItem=window.originalStoreWrite');
+      }
+      // A separate stale tab can attempt the same claim after the primary commits it.
+      const stale = job === '劍俠' ? await context.newPage() : null;
+      if (stale) {
+        await value('createItem("青鋼長劍"); discardItem(inventory.find(id=>id!==equipped&&baseName(id)==="粗製鐵劍")); gameHome.persist()');
+        await stale.goto(new URL('a4-59-playtest.html', base).href);
+        await stale.locator('#homeContinue').tap();
+        await stale.getByRole('article').filter({hasText: name}).getByRole('button', {name: '進入江湖', exact: true}).tap();
+        await stale.locator('#game').waitFor({state: 'visible'});
+      }
+      const before = await wallet();
+      await chooseQuest(first);
+      const reward = (await commission()).rewardId;
+      assert.ok(reward);
+      assert.deepEqual(await wallet(), before);
+      assert.deepEqual(await page.evaluate(id => [baseName(id),itemStat(id,'atk'),qualityOf(id).tier],reward), [weapon,atk,1]);
+      if (stale) {
+        const message = await stale.evaluate(() => {openQuests('traveler'); return claimFirstCommission('traveler')});
+        assert.match(message, /存檔失敗/);
+        assert.equal(await stale.evaluate('inventory.length'), 79);
+        await stale.close();
+      }
+      await reloadCharacter(name);
+      await talkToTraveler();
+      if (job === '遊俠') {
+        const prior = await value('JSON.stringify(jianghuGame.snapshot())');
+        await tap(910, 228);
+        assert.equal(await value('bagSelected'), reward);
+        await tap(980, 475);
+        assert.equal(await value('equipped'), reward);
+        await page.evaluate(raw => {jianghuGame.restore(JSON.parse(raw)); gameHome.persist();}, prior);
+        await talkToTraveler();
+        await value('discardItem(questStates.firstPineCommission.rewardId)');
+        await tap(910, 228);
+        assert.match(await value('questNotice'), /獎勵已不在背包/);
+        await tap(910, 266);
+      } else {
+        await tap(910, 228);
+        assert.equal(await value('bagSelected'), reward);
+        assert.equal(atk-starterAtk, 6);
+        if (job === '劍俠') await screenshot('04-equip');
+        await tap(980, 475);
+        assert.equal(await value('equipped'), reward);
+      }
+      await reloadCharacter(name);
+      assert.equal((await commission()).finished, true);
+      assert.equal((await commission()).rewardId, reward);
+      assert.ok(await value('!firstCommissionVisible()'));
+      await returnToSlots();
+      if (job === '劍俠') {
+        const remove = page.getByRole('article').filter({hasText: name}).getByRole('button', {name:'刪除角色'});
+        page.once('dialog', dialog => dialog.accept(name));
+        await remove.tap();
+      }
+    }
+    await page.getByRole('article').filter({hasText: '回歸劍俠'}).getByRole('button', {name: '進入江湖', exact: true}).tap();
+    assert.equal(await commission(), undefined);
+    assert.deepEqual(await value(`(() => {
+      const save=JSON.parse(JSON.stringify(jianghuGame.snapshot()));
+      delete save.firstCommissionEligible;
+      const samples=[[3,{},{},true],[5,{},{},true],[8,{},{},false],
+        [3,{pineRegion:{progress:0}},{},false],[3,{},{7:{enemies:makeHuntingArea(7),groundDrops:[]}},false]];
+      return samples.map(([map,quests,regions,eligible])=>{
+        jianghuGame.restore({...JSON.parse(JSON.stringify(save)),mapId:map,questStates:quests,regionStates:regions});
+        return firstCommissionEligible===eligible;
+      });
+    })()`),[true,true,true,true,true]);
     assert.deepEqual(errors, []);
-    console.log('Browser passed: save isolation, village and high-region portals, daily bounty, Boss loot, damage text, caches and gear sets');
+    console.log('Browser passed: save isolation, village and high-region portals, daily bounty, Boss loot, damage text, caches, gear sets and A4-73 first commission');
   } catch (error) {
     await page.screenshot({path: 'browser-failure.png'}).catch(() => {});
     throw error;

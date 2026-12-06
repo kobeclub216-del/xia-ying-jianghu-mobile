@@ -166,6 +166,14 @@ async function run() {
     assert.ok(save.questStates.pineRegion.claimed);
     assert.ok(save.questStates.dailyPine.claimed);
     assert.equal(save.bountyReputation, 5);
+    // Tap the independent quest entry on the restored character.
+    await tap(1210, 57);
+    await tap(740, 57);
+    assert.ok(await value('questOpen && questNPC === null && !worldMapOpen'));
+    assert.ok(await value('questRows().some(q=>q.id==="dailyPine")'));
+    await tap(965, 140);
+    assert.equal(await value('questOpen'), false);
+    await tap(1210, 57);
     await page.evaluate(() => {
       enterHuntingMap(8);
       enemies.forEach(enemy => { enemy.down = 30; });

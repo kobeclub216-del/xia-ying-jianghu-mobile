@@ -521,21 +521,61 @@ function questTap(q){
   questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':a.id===firstCommissionId?'無法接取，請確認存檔':'無法接取';
  }
 }
-function drawQuests(){const rows=questRows();ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,110,780,460,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 25px sans-serif';ctx.fillText(questNPC?'委託任務':'任務追蹤',280,155);ctx.fillText('關閉 ×',910,155);ctx.font='17px sans-serif';ctx.fillText(bountyRank()+'｜聲望 '+bountyReputation,530,155,360);rows.slice(questPage*3,questPage*3+3).forEach((q,i)=>{const y=195+i*100;hudPanel(280,y,720,90,false);ctx.fillStyle='#fff1d6';ctx.font='bold 22px sans-serif';ctx.fillText(q.title,300,y+28);ctx.font='18px sans-serif';ctx.fillText(q.id===firstCommissionId&&questStates[q.id]?.claimed?firstCommissionHint():q.description,300,y+51,470);const reward=questRewards[q.id];ctx.font='15px sans-serif';ctx.fillText(q.id===firstCommissionId?'獎勵：良品 '+a460BossWeapon(playerJob):'獎勵：經驗 '+reward.exp+'｜銀兩 '+reward.silver+'｜'+(reward.item||'強化石 '+reward.ore),300,y+76,480);ctx.font='18px sans-serif';ctx.fillStyle='#f4ddb0';if(q.id===firstCommissionId&&questStates[q.id]?.claimed){
- hudPanel(785,y+12,205,34,false);
- hudPanel(785,y+49,205,34,false);
- ctx.fillStyle='#f4ddb0';ctx.font='bold 18px sans-serif';
- ctx.fillText('查看獎勵',795,y+35,185);
- ctx.fillText('保留目前武器',795,y+72,185);
- }else{
- hudPanel(785,y+12,205,64,false);
- ctx.fillStyle='#f4ddb0';
- ctx.fillText(questStatus(q),795,y+49,185);
- }});ctx.font='18px sans-serif';ctx.fillText(questNotice||(!rows.length?'尚未接取任務':'目標達成後等待交付'),280,540,400);
+function drawQuests(){
+ const rows=questRows();
+ ctx.save();
+ ctx.fillStyle='#000b';
+ ctx.fillRect(0,0,W,H);
+ hudPanel(250,110,780,460,true);
+ ctx.textAlign='left';
+ ctx.fillStyle='#fff1d6';
+ ctx.font='bold 25px sans-serif';
+ ctx.fillText(questNPC?'委託任務':'任務追蹤',280,155);
+ ctx.fillText('關閉 ×',910,155);
+ ctx.font='17px sans-serif';
+ ctx.fillText(bountyRank()+'｜聲望 '+bountyReputation,530,155,360);
+ rows.slice(questPage*3,questPage*3+3).forEach((q,i)=>{
+  const y=195+i*100;
+  const first=q.id===firstCommissionId;
+  const awaitingGear=first&&questStates[q.id]?.claimed;
+  hudPanel(280,y,720,90,false);
+  // Drawing a panel sets the fill color to its background. Reset it for each text group.
+  ctx.fillStyle='#fff8e9';
+  ctx.font='bold 22px sans-serif';
+  ctx.fillText(q.title,300,y+28);
+  ctx.font='19px sans-serif';
+  ctx.fillText(awaitingGear?firstCommissionHint():q.description,300,y+51,470);
+  const reward=questRewards[q.id];
+  ctx.fillStyle='#f4ddb0';
+  ctx.font='16px sans-serif';
+  ctx.fillText(first?'獎勵：良品 '+a460BossWeapon(playerJob):'獎勵：經驗 '+reward.exp+'｜銀兩 '+reward.silver+'｜'+(reward.item||'強化石 '+reward.ore),300,y+76,480);
+  if(awaitingGear){
+   hudPanel(785,y+12,205,34,false);
+   hudPanel(785,y+49,205,34,false);
+   ctx.fillStyle='#fff1d6';
+   ctx.font='bold 18px sans-serif';
+   ctx.fillText('查看獎勵',795,y+35,185);
+   ctx.fillText('保留目前武器',795,y+72,185);
+  }else{
+   hudPanel(785,y+12,205,64,false);
+   ctx.fillStyle='#fff1d6';
+   ctx.font='18px sans-serif';
+   ctx.fillText(questStatus(q),795,y+49,185);
+  }
+ });
+ ctx.fillStyle='#fff1d6';
+ ctx.font='18px sans-serif';
+ ctx.fillText(questNotice||(!rows.length?'尚未接取任務':'目標達成後等待交付'),280,540,400);
+ if(rows.length>3){
+  ctx.fillText('上一頁',700,540);
+  ctx.fillText('下一頁',900,540);
+ }
  if(rows[0]?.id===firstCommissionId&&level<11&&!questStates[firstCommissionId]?.claimed){
-  ctx.font='15px sans-serif';
+  ctx.font='16px sans-serif';
   ctx.fillText('赤松林建議 Lv.11–13。可先完成山寨巡查和實戰磨練，再繼續前往。',280,560,690);
- }if(rows.length>3){ctx.fillText('上一頁',700,540);ctx.fillText('下一頁',900,540)}ctx.restore()}
+ }
+ ctx.restore();
+}
 let npcDialogue=null,silver=0,shopOpen=false,shopMode='buy',shopPage=0,shopNotice='',shopPending=null;
 function safeSilver(n){return Number.isSafeInteger(n)&&n>=0?Math.min(n,999999999):0}
 function addSilver(n){silver=safeSilver(Math.min(999999999,silver+n))}
@@ -573,6 +613,7 @@ const worldMapLevels={1:'Lv.1–5',2:'Lv.4–5',3:'安全區',4:'Lv.6–8',5:'Lv
 function worldMapRows(id){return worldMapOrder.map(key=>({key,name:worldMaps[key].name,level:worldMapLevels[key],current:key===id,adjacent:!!worldMaps[id]?.portals?.some(a=>a.to===key)}))}
 function drawWorldMap(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(280,120,720,470,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);worldMapRows(mapId).forEach((r,i)=>{const y=180+i*41;ctx.fillStyle=r.current?'#355f52':'#29343d';ctx.fillRect(310,y,660,37);ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(r.name,330,y+27);ctx.font='18px sans-serif';ctx.fillText(r.level,590,y+27);ctx.fillText(r.current?'目前位置':r.key===firstCommissionNextMap()?'› 任務下一站':r.adjacent?'相鄰區域':'',810,y+27)});ctx.font='16px sans-serif';ctx.fillText(firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。',310,570,640);ctx.restore()}
 const combatMenuIcons=[
+  {id:'quest',x:740,label:'任務'},
   {id:'map',x:834,label:'地圖'},
   {id:'character',x:928,label:'返回角色'},
   {id:'martial',x:1022,label:'武學'},
@@ -608,6 +649,11 @@ function toggleCombatMenu(point){
   if(menu.id==='character'){
     window.gameHome?.requestReturnToSelection?.();
     resetJoy();
+    return true;
+  }
+  if(menu.id==='quest'){
+    worldMapOpen=statsOpen=martialOpen=bagOpen=false;
+    openQuests();
     return true;
   }
   worldMapOpen=menu.id==='map'&&!worldMapOpen;
@@ -1582,7 +1628,7 @@ function paintCombatMenuArt(id){
 const combatMenuArt=Object.fromEntries(combatMenuIcons.map(({id})=>[id,paintCombatMenuArt(id)]));
 
 function drawCombatMenuIcon({id,x,label},y){
-  const selected=id==='map'?worldMapOpen:id==='martial'?martialOpen:id==='bag'?bagOpen:false;
+  const selected=id==='quest'?questOpen&&!questNPC:id==='map'?worldMapOpen:id==='martial'?martialOpen:id==='bag'?bagOpen:false;
   hudPanel(x-35,y-35,70,70,selected);
   ctx.save();
   ctx.translate(x,y);
@@ -1591,6 +1637,14 @@ function drawCombatMenuIcon({id,x,label},y){
     ctx.strokeStyle='#f4ddb0';ctx.lineWidth=3;ctx.lineCap='round';
     ctx.beginPath();ctx.arc(0,-10,9,Math.PI,0);ctx.stroke();
     ctx.beginPath();ctx.moveTo(-17,9);ctx.quadraticCurveTo(-17,-1,0,-1);ctx.quadraticCurveTo(17,-1,17,9);ctx.stroke();
+  }else if(id==='quest'){
+    ctx.strokeStyle='#f4ddb0';ctx.lineWidth=3;ctx.lineCap='round';
+    ctx.beginPath();ctx.roundRect(-15,-27,30,39,3);ctx.stroke();
+    for(const lineY of [-17,-8,1]){
+      ctx.beginPath();
+      ctx.moveTo(-8,lineY);ctx.lineTo(-6,lineY);
+      ctx.moveTo(-1,lineY);ctx.lineTo(8,lineY);ctx.stroke();
+    }
   }else if(id==='map'){ctx.strokeStyle='#f4ddb0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-19,-23);ctx.lineTo(-6,-29);ctx.lineTo(7,-23);ctx.lineTo(19,-29);ctx.lineTo(19,8);ctx.lineTo(7,14);ctx.lineTo(-6,8);ctx.lineTo(-19,14);ctx.closePath();ctx.stroke();for(const x of [-6,7]){ctx.beginPath();ctx.moveTo(x,-25);ctx.lineTo(x,10);ctx.stroke()}}else ctx.drawImage(combatMenuArt[id],-22,-31,44,44);
   ctx.font=id==='character'?'bold 12px sans-serif':'bold 15px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillStyle='#f4ddb0';ctx.fillText(label,0,23);
@@ -1604,7 +1658,8 @@ function drawCombatMenu(){
   const x=combatMenuToggleX,y=combatMenuY;
   ctx.save();
   if(combatMenuExpanded){
-    hudPanel(787,y-42,379,84);
+    const left=combatMenuIcons[0].x-47;
+    hudPanel(left,y-42,1166-left,84);
     for(const menu of combatMenuIcons)drawCombatMenuIcon(menu,y);
   }
   hudPanel(x-31,y-28,62,56,combatMenuExpanded);
@@ -1652,11 +1707,12 @@ function drawPlayerHUD(){
 function drawCombatHUD(){
   drawPlayerHUD();
   ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';
-  hudPanel(387,20,408,77);
+  const areaWidth=combatMenuExpanded?296:408;
+  hudPanel(387,20,areaWidth,77);
   ctx.fillStyle='#fff2d6';ctx.font='bold 22px sans-serif';
-  ctx.fillText(mapId===1?stageLabel():worldMaps[mapId]?.name||'未知區域',403,50,376);
+  ctx.fillText(mapId===1?stageLabel():worldMaps[mapId]?.name||'未知區域',403,50,areaWidth-32);
   ctx.fillStyle='#d7dfcf';ctx.font='16px sans-serif';
-  ctx.fillText('敵人 '+enemies.filter(e=>e.hp>0).length+'　·　戰利值 '+score,403,77,376);
+  ctx.fillText('敵人 '+enemies.filter(e=>e.hp>0).length+'　·　戰利值 '+score,403,77,areaWidth-32);
   const commissionHint=firstCommissionHint();
   if(commissionHint&&!win&&!gameOver&&!bagOpen&&!statsOpen&&!martialOpen&&!worldMapOpen&&!npcDialogue&&!questOpen&&!shopOpen&&!sectOpen){
     hudPanel(387,100,408,35);

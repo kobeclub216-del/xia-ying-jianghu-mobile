@@ -63,10 +63,10 @@ check('milestone permanent and no repeat','questStates.rep100.claimed&&silver===
 
 // Exercise the tracker through its normal open, tap and draw entry points.
 vm.runInContext(slice('function openQuests(', 'let npcDialogue=')+`
-let npcDialogue=null, W=1280, H=720, questText=[];
+let npcDialogue=null, W=1280, H=720, questText=[], questTextColors={};
 function resetJoy() {}
-function hudPanel() {}
-const ctx={save(){},restore(){},fillRect(){},fillText(text){questText.push(text)}};
+function hudPanel() {ctx.fillStyle='#142420'}
+const ctx={save(){},restore(){},fillRect(){},fillText(text){questText.push(text);questTextColors[text]=this.fillStyle}};
 function renderTracker(){questText=[];drawQuests()}
 `, ctx);
 run(`questStates={};fakeNow=Date.UTC(2026,11,5,15,59);bountyLastDay='';
@@ -75,6 +75,15 @@ openQuests();questTap({x:900,y:540});renderTracker()`);
 check('tracker opens the second page', 'questPage===1&&questText.includes("每日・斷崖狂刀")');
 run('fakeNow+=60000;renderTracker()');
 check('rollover returns to the last available tracker page', 'questPage===0&&questText.includes("赤松除患")&&!questText.includes("下一頁")');
+const luminance=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
+ .reduce((total,c,i)=>total+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4),0);
+const questColors=run('questTextColors');
+for(const label of ['赤松除患','赤松林狩獵20隻怪物','獎勵：經驗 350｜銀兩 300｜強化石 10','0/20']){
+ const color=questColors[label];
+ assert.ok(color&&/^#[0-9a-f]{6}$/i.test(color), label);
+ assert.ok((luminance(color)+.05)/(luminance('#142420')+.05)>=4.5,label+' legible on quest card');
+ passed++;
+}
 run('questStates={};renderTracker()');
 check('empty tracker renders on page zero', 'questPage===0&&questText.includes("尚未接取任務")');
 

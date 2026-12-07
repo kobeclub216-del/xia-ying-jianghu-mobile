@@ -85,7 +85,14 @@ assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
     await tap(950,145);
     for(const map of [2,4,5,6])await travel(map);
     const arrivalLevel=(await read()).level;
-    await until(s=>s.progress===3,fight);
+    await until(s=>s.progress===3,async s=>{
+      if(s.mapId===6)await fight(s);
+      else {
+        const portal=s.portals?.find(exit=>exit.to===6);
+        assert.ok(portal,'keep the hunt in or next to 赤松林');
+        await approach(s,portal.x,portal.y);
+      }
+    });
     const clearLevel=(await read()).level;
     for(const map of [5,4,2,3])await travel(map);
     await talk();

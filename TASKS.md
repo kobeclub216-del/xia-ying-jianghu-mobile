@@ -16,6 +16,7 @@ GitHub Issues 管理需求與狀態。此表提供分級、依賴及執行順序
 | [#17](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/17) | P1 | 新手成長與三職首趟實測 | #14 已整合至開發分支 | 已交付三職首趟基線與成長提示；完整過渡實測及數值審查待辦 | 依職業執行觸控流程 |
 | [#16](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/16) | P2 | 狩獵區表格化與內容資料驗證 | #14 已整合至開發分支 | 現有配置一致，新增內容可驗證引用 | 比對出怪資料、Actions 觸控回歸 |
 | [#20](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/20) | P1 | 任務追蹤顯示區域及交付對象 | #14 的任務入口 | 顯示地點與指定 NPC，追蹤頁保留原有交付規則 | Node 與 Chromium 觸控回歸 |
+| [#22](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/22) | P1 | 任務追蹤查看步行路線 | #20 已整合 | 地圖正確標示目的地和下一站 | Chromium 觸控及存檔回歸 |
 
 #1–#4 的現版阻塞優先處理。A4-73 可先做依賴已滿足的工作，發布依現版集中實機結果。
 

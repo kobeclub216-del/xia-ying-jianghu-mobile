@@ -9,7 +9,7 @@ const profiles={
 const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 const route=process.env.GAME_TEST_ROUTE || 'direct';
-assert.ok(['direct','training'].includes(route),'GAME_TEST_ROUTE must be direct or training');
+assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must be direct, training or shared');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM || undefined});
   try{
@@ -57,7 +57,7 @@ assert.ok(['direct','training'].includes(route),'GAME_TEST_ROUTE must be direct 
       if(Math.abs(dx)<profile.range&&Math.abs(dy)<profile.vertical){await tap(1100,570);return}
       await approach(s,enemy.x,enemy.y);
     };
-    const deadline=Date.now()+(route==='training'?250000:170000);
+    const deadline=Date.now()+(route==='direct'?170000:250000);
     const until=async (done,step)=>{
       while(Date.now()<deadline){
         const s=await read();
@@ -105,12 +105,17 @@ assert.ok(['direct','training'].includes(route),'GAME_TEST_ROUTE must be direct 
       await tap(1116,57);
       assert.ok((await read()).armor.includes(name));
     };
-    const train=async (npc,quest,map,monster,waitX,armor)=>{
+    const trainingStages=[
+      {npc:'elder',quest:'patrol',map:2,monster:'bandit',waitX:830,armor:'青紋衣'},
+      {npc:'mentor',quest:'training',map:4,monster:'guard',waitX:360,armor:'玄鐵冠'}
+    ];
+    const acceptTraining=async ({npc,quest})=>{
       await talk(npc);
       assert.equal(await page.evaluate(()=>questRows()[0].id),quest);
       await tap(910,230);
       await tap(950,145);
-      for(const to of map===2?[2]:[2,4])await travel(to);
+    };
+    const huntTraining=async ({quest,map,monster,waitX})=>{
       await until(s=>s[quest]===3,async s=>{
         if(s.mapId!==map){
           const next=s.mapId===3?2:map;
@@ -123,7 +128,8 @@ assert.ok(['direct','training'].includes(route),'GAME_TEST_ROUTE must be direct 
           await approach(s,waitX,480);
         }else await new Promise(resolve=>setTimeout(resolve,250));
       });
-      for(const to of map===2?[3]:[2,3])await travel(to);
+    };
+    const collectTraining=async ({npc,quest,armor})=>{
       await talk(npc);
       await tap(910,230);
       assert.ok(await page.evaluate(id=>questStates[id].claimed,quest));
@@ -137,8 +143,21 @@ assert.ok(['direct','training'].includes(route),'GAME_TEST_ROUTE must be direct 
     await tap(910,230);
     await tap(950,145);
     if(route==='training'){
-      await train('elder','patrol',2,'bandit',830,'青紋衣');
-      await train('mentor','training',4,'guard',360,'玄鐵冠');
+      for(const step of trainingStages){
+        await acceptTraining(step);
+        for(const to of step.map===2?[2]:[2,4])await travel(to);
+        await huntTraining(step);
+        for(const to of step.map===2?[3]:[2,3])await travel(to);
+        await collectTraining(step);
+      }
+    }else if(route==='shared'){
+      for(const step of trainingStages)await acceptTraining(step);
+      for(const step of trainingStages){
+        await travel(step.map);
+        await huntTraining(step);
+      }
+      for(const to of [2,3])await travel(to);
+      for(const step of trainingStages)await collectTraining(step);
     }
     for(const map of [2,4,5,6])await travel(map);
     const arrival=await read();

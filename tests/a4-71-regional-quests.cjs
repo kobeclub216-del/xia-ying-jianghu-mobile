@@ -79,9 +79,9 @@ run('fakeNow+=60000;renderTracker()');
 check('rollover returns to the last available tracker page', 'questPage===0&&questText.includes("赤松除患")&&!questText.includes("下一頁")');
 const luminance=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
  .reduce((total,c,i)=>total+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4),0);
-check('active quest displays area', 'questText.includes("赤松林")');
+check('active quest displays area', 'questText.includes("赤松林 ›")');
 run('questStates.pineRegion.progress=20;renderTracker()');
-check('ready quest displays handoff NPC', 'questText.includes("竹林村・秦遠")&&questText.includes("返回交付")');
+check('ready quest displays handoff NPC', 'questText.includes("竹林村・秦遠 ›")&&questText.includes("返回交付")');
 run('questStates.pineRegion.progress=0;renderTracker()');
 const questColors=run('questTextColors');
 for(const label of ['赤松除患','赤松林狩獵20隻怪物','獎勵：經驗 350｜銀兩 300｜強化石 10','0/20']){

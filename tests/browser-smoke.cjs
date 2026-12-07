@@ -37,7 +37,7 @@ async function run() {
     await page.locator('#dialogConfirm').tap();
     await page.locator('#a459Slots').waitFor({state: 'visible'});
   };
-  const chooseQuest = async id => {
+  const chooseQuest = async (id, x=645) => {
     const rowIndex = await page.evaluate(key => questRows().findIndex(row => row.id === key), id);
     assert.ok(rowIndex >= 0, id);
     const targetPage = Math.floor(rowIndex / 3);
@@ -48,7 +48,7 @@ async function run() {
       assert.notEqual(next, current, 'quest page changes on touch');
       current = next;
     }
-    await tap(645, 230 + (rowIndex % 3) * 100);
+    await tap(x, 230 + (rowIndex % 3) * 100);
   };
   const checkBossLoot = async (bossId, weapon, tier, chance) => {
     for (const [roll, drops] of [[chance, false], [chance - 0.001, true]]) {
@@ -166,6 +166,27 @@ async function run() {
     assert.match(trainingHints[3],/周師傅.*實戰磨練/);
     assert.match(trainingHints[4],/黑風洞/);
     assert.deepEqual(trainingHints.slice(5),['','']);
+    assert.deepEqual(await page.evaluate(() => {
+      const savedQuests=questStates,savedMap=mapId;
+      try {
+        mapId=3;
+        questStates={firstPineCommission:{progress:0}};
+        const hints=[firstCommissionTrainingHint()];
+        questStates.patrol={progress:3};
+        questStates.training={progress:2};
+        hints.push(firstCommissionTrainingHint());
+        questStates.training.progress=3;
+        hints.push(firstCommissionTrainingHint());
+        return hints.map((hint,index)=>[
+          /林伯.*山寨巡查.*周師傅.*實戰磨練/,
+          /黑風山道.*2\/3.*一起回報/,
+          /林伯與周師傅一起交付/
+        ][index].test(hint));
+      } finally {
+        questStates=savedQuests;
+        mapId=savedMap;
+      }
+    }), [true,true,true]);
     const growth=await page.evaluate(() => {
       const savedLevel=level;
       try {
@@ -231,6 +252,16 @@ async function run() {
     assert.ok(await value('Boolean(questStates.pineRegion)'));
     assert.ok(await value('Boolean(questStates.dailyPine)'));
     await tap(965, 140);
+    if(!await value('combatMenuExpanded'))await tap(1210,57);
+    await tap(740,57);
+    await chooseQuest('dailyPine',900);
+    assert.ok(await value('worldMapOpen && worldMapQuestId==="dailyPine"'));
+    assert.equal(await value('nextQuestPortal(mapId,questMapDestination(questCatalog.find(q=>q.id===worldMapQuestId)))'),2);
+    await tap(900,408);
+    assert.equal(await value('mapId'),3,'quest map does not teleport the character');
+    await tap(780,145);
+    assert.ok(await value('questOpen && worldMapQuestId===null'));
+    await tap(965,140);
     await page.evaluate(() => {
       enterHuntingMap(6);
       enemies = [makeHuntingEnemy('raider', p.x + 35, p.y, 10)];
@@ -242,6 +273,15 @@ async function run() {
     assert.equal(await value('questStates.dailyPine.progress'), 1);
     await page.evaluate(() => {
       for (let i = 0; i < 19; i++) questEvent('kill', 'raider', 6);
+    });
+    await tap(740,57);
+    await chooseQuest('pineRegion',900);
+    assert.equal(await value('questMapDestination(questCatalog.find(q=>q.id===worldMapQuestId))'),3);
+    assert.equal(await value('nextQuestPortal(6,3)'),5);
+    assert.equal(await value('nextQuestPortal(6,6)'),null);
+    assert.equal(await value('Boolean(questStates.pineRegion.claimed)'),false);
+    await tap(950,145);
+    await page.evaluate(() => {
       enterVillage();
       p.x = 1050;
       p.y = 300;

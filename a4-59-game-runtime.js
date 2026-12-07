@@ -501,6 +501,15 @@ function firstCommissionTrainingHint(){
   {id:'training',npc:'周師傅',location:'黑風山道'}
  ].find(step=>!questStates[step.id]?.claimed);
  if(!next)return recommended+'可在黑風洞繼續磨練或前往赤松林';
+ const patrol=questCatalog.find(q=>q.id==='patrol');
+ const training=questCatalog.find(q=>q.id==='training');
+ const patrolState=questStates.patrol,trainingState=questStates.training;
+ if(mapId===3&&!patrolState&&!trainingState)
+  return recommended+'出村前可先接林伯「山寨巡查」、周師傅「實戰磨練」';
+ if(patrolState&&trainingState&&!patrolState.claimed&&!trainingState.claimed&&questReady(patrol,patrolState)){
+  if(questReady(training,trainingState))return recommended+'可回竹林村，向林伯與周師傅一起交付';
+  return recommended+'可先在黑風山道完成「實戰磨練」 '+trainingState.progress+'/'+training.count+'，再一起回報';
+ }
  const quest=questCatalog.find(q=>q.id===next.id);
  const state=questStates[next.id];
  if(!state)return recommended+'可先找'+next.npc+'接「'+quest.title+'」';
@@ -534,7 +543,17 @@ function questTap(q){
   else if(q.x>=785)openFirstCommissionReward();
  }else if(questNPC){
   questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':a.id===firstCommissionId?'無法接取，請確認存檔':'無法接取';
+ }else if(q.x>=785&&questMapDestination(a)){
+  worldMapQuestId=a.id;
+  questOpen=false;
+  worldMapOpen=true;
+  resetJoy();
  }
+}
+function questMapDestination(q){
+ const state=questStates[q.id];
+ if(!state||state.claimed)return null;
+ return questReady(q,state)?3:q.map||null;
 }
 function questTrackerLocation(q){
  const state=questStates[q.id];
@@ -590,13 +609,14 @@ function drawQuests(){
    if(location){
     ctx.fillStyle='#f4ddb0';
     ctx.font='16px sans-serif';
-    ctx.fillText(location,795,y+64,185);
+    ctx.fillText(location+(questMapDestination(q)?' ›':''),795,y+64,185);
    }
   }
  });
  ctx.fillStyle='#fff1d6';
  ctx.font='18px sans-serif';
- ctx.fillText(questNotice||(!rows.length?'尚未接取任務':'目標達成後等待交付'),280,540,400);
+ const canOpenRoute=!questNPC&&rows.slice(questPage*3,questPage*3+3).some(questMapDestination);
+ ctx.fillText(questNotice||(!rows.length?'尚未接取任務':canOpenRoute?'點右欄查看步行路線':'目標達成後等待交付'),280,540,400);
  if(!rows.length&&!questNPC){
   ctx.fillStyle='#f4ddb0';
   ctx.fillText('前往竹林村，與有任務標記的人物交談。',300,230,670);
@@ -643,16 +663,56 @@ function openNPC(n){if(!n)return false;npcDialogue={id:n.id,index:0};resetJoy();
 function advanceNPC(){if(!npcDialogue)return;const n=villageNPCs.find(n=>n.id===npcDialogue.id);if(!n||++npcDialogue.index>=n.lines.length){if(n?.id==='merchant')openShop();else if(n?.id==='mentor')openSect();else if(n?.id==='elder'||n?.id==='traveler')openQuests(n.id);else npcDialogue=null;}resetJoy()}
 function drawVillageNPCs(){if(mapId!==3)return;ctx.save();ctx.textAlign='center';for(const n of villageNPCs){ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(n.x,n.y+26,23,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=n.color;ctx.fillRect(n.x-16,n.y-20,32,45);ctx.fillStyle='#d8b995';ctx.beginPath();ctx.arc(n.x,n.y-31,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff1cf';ctx.font='bold 18px sans-serif';ctx.fillText(n.name,n.x,n.y-66);ctx.font='14px sans-serif';ctx.fillText(n.role,n.x,n.y-48);let marker='';try{marker=npcQuestMarker(n.id)}catch(error){if(!drawVillageNPCs.markerError){drawVillageNPCs.markerError=true;console.error('Village quest marker',error)}}if(marker){ctx.fillStyle='#ffdf76';ctx.fillText(marker,n.x,n.y-88)}}const n=nearbyNPC(mapId,p);if(n){hudPanel(535,540,210,54,true);ctx.fillStyle='#fff1cf';ctx.font='bold 20px sans-serif';ctx.fillText('交談：'+n.name,640,574)}ctx.restore()}
 function drawNPCDialogue(){const n=villageNPCs.find(n=>n.id===npcDialogue?.id);if(!n)return;ctx.save();ctx.fillStyle='#000a';ctx.fillRect(0,0,W,H);hudPanel(240,240,800,280,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 26px sans-serif';ctx.fillText(n.name+'｜'+n.role,275,285);ctx.fillText('關閉 ×',910,285);ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText(n.lines[npcDialogue.index],275,360,730);hudPanel(805,430,195,60,false);ctx.fillStyle='#fff1d6';ctx.textAlign='center';ctx.fillText(npcDialogue.index+1<n.lines.length?'繼續對話':n.id==='merchant'?'開啟商店':n.id==='mentor'?'拜師學藝':'查看任務',902,468);ctx.restore()}
-let worldMapOpen=false;
+let worldMapOpen=false,worldMapQuestId=null;
 const worldMapOrder=[1,3,2,4,5,6,7,8,9];
 const worldMapLevels={1:'Lv.1–5',2:'Lv.4–5',3:'安全區',4:'Lv.6–8',5:'Lv.8–12',6:'Lv.11–13',7:'Lv.14–18',8:'Lv.18–21',9:'Lv.22–25'};
 function worldMapRows(id){return worldMapOrder.map(key=>({key,name:worldMaps[key].name,level:worldMapLevels[key],current:key===id,adjacent:!!worldMaps[id]?.portals?.some(a=>a.to===key)}))}
-function drawWorldMap(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);const trainingHint=firstCommissionTrainingHint();hudPanel(280,120,720,trainingHint?482:470,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);worldMapRows(mapId).forEach((r,i)=>{const y=180+i*41;ctx.fillStyle=r.current?'#355f52':'#29343d';ctx.fillRect(310,y,660,37);ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(r.name,330,y+27);ctx.font='18px sans-serif';ctx.fillText(r.level,590,y+27);ctx.fillText(r.current?'目前位置':r.key===firstCommissionNextMap()?'› 任務下一站':r.adjacent?'相鄰區域':'',810,y+27)});ctx.font='16px sans-serif';ctx.fillText(firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。',310,trainingHint?563:570,640);
+function nextQuestPortal(from,destination){
+ if(from===destination)return null;
+ const visited=new Set([from]);
+ const pending=[{area:from,first:null}];
+ for(const {area,first} of pending){
+  for(const portal of worldMaps[area]?.portals||[]){
+   if(visited.has(portal.to))continue;
+   if(portal.to===destination)return first??portal.to;
+   visited.add(portal.to);
+   pending.push({area:portal.to,first:first??portal.to});
+  }
+ }
+ return null;
+}
+function drawWorldMap(){
+ refreshDailyQuests();
+ const quest=worldMapQuestId?questCatalog.find(q=>q.id===worldMapQuestId):null;
+ const destination=quest?questMapDestination(quest):null;
+ const next=destination?nextQuestPortal(mapId,destination):firstCommissionNextMap();
+ const trainingHint=destination?'':firstCommissionTrainingHint();
+ ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
+ hudPanel(280,120,720,trainingHint?482:470,true);
+ ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);
+ ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);
+ worldMapRows(mapId).forEach((row,i)=>{
+  const y=180+i*41;
+  ctx.fillStyle=row.current?'#355f52':row.key===next||row.key===destination?'#485846':'#29343d';
+  ctx.fillRect(310,y,660,37);
+  ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(row.name,330,y+27);
+  ctx.font='18px sans-serif';ctx.fillText(row.level,590,y+27);
+  const status=row.current?(row.key===destination?'已在目的地':'目前位置'):
+   row.key===next?(row.key===destination?'› 步行至目的地':'› 任務下一站'):
+   row.key===destination?'任務目的地':row.adjacent?'相鄰區域':'';
+  ctx.fillText(status,810,y+27,150);
+ });
+ ctx.font='16px sans-serif';
+ const routeNote=destination
+  ? quest.title+'｜'+questTrackerLocation(quest)+(next?'　› 步行至 '+worldMaps[next].name:'')
+  : firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。';
+ ctx.fillText(routeNote,310,trainingHint?563:570,640);
  if(trainingHint){
   ctx.fillStyle='#f4ddb0';
   ctx.fillText(trainingHint,310,586,660);
  }
- ctx.restore()}
+ ctx.restore();
+}
 const combatMenuIcons=[
   {id:'quest',x:740,label:'任務'},
   {id:'map',x:834,label:'地圖'},
@@ -697,6 +757,7 @@ function toggleCombatMenu(point){
     openQuests();
     return true;
   }
+  worldMapQuestId=null;
   worldMapOpen=menu.id==='map'&&!worldMapOpen;
   martialOpen=menu.id==='martial'&&!martialOpen;
   statsOpen=false;
@@ -710,7 +771,7 @@ function toggleCombatMenu(point){
   resetJoy();
   return true;
 }
-c.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches){let q=pos(t);if(win){if(q.x>=480&&q.x<=800&&q.y>=500&&q.y<=610)enterMap2();continue}if(sectOpen){sectTap(q);continue}if(questOpen){questTap(q);continue}if(shopOpen){shopTap(q);continue}if(npcDialogue){if(q.x>=900&&q.x<=1040&&q.y>=240&&q.y<=300){npcDialogue=null;resetJoy()}else if(q.x>=805&&q.x<=1000&&q.y>=430&&q.y<=490)advanceNPC();continue}if(worldMapOpen&&q.x>=690&&q.x<=870&&q.y>=120&&q.y<=175){worldMapOpen=false;openQuests();continue}if(worldMapOpen){if(q.x>=880&&q.x<=1000&&q.y>=120&&q.y<=175){worldMapOpen=false;resetJoy()}continue}if(togglePlayerStatus(q)||toggleCombatMenu(q))continue;if(!bagOpen&&!statsOpen&&!martialOpen&&!gameOver&&(potionQuickTap(q)||chestTap(q)))continue;if(!martialOpen&&!statsOpen&&!bagOpen&&mapId===3&&!gameOver){const n=npcAt(mapId,p,q)||(q.x>=535&&q.x<=745&&q.y>=540&&q.y<=594?nearbyNPC(mapId,p):null);if(openNPC(n))continue}if(martialOpen){if(q.y>=112&&q.y<=160){if(q.x>=650&&q.x<=760)martialTab=jobProfile().tab;else if(q.x>=775&&q.x<=885)martialTab='light';continue}if(martialTab==='light'){if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565)martialPoints+=3;else if(q.y>=240&&q.y<=290){if(q.x>=730&&q.x<=805)learnWater();else if(q.x>=650&&q.x<=720)toggleWater()}else if(q.y>=330&&q.y<=380){if(q.x>=730&&q.x<=805)learnWolf();else if(q.x>=650&&q.x<=720)toggleWolf()}continue}if(martialTab!==jobProfile().tab)continue;if(martialTab==='spear'?q.y>=369&&q.y<=419:q.y>=420&&q.y<=470){if(q.x>=650&&q.x<=720){toggleSecondary();continue}if(q.x>=730&&q.x<=805&&!isLearnedMartial(secondaryConfig().key)){learnSecondary();continue}}const growthRow=growthRows(martialTab).find(([y,key])=>isLearnedMartial(key)&&q.y>=y+5&&q.y<=y+55);if(growthRow){const key=growthRow[1];if(q.x>=825&&q.x<=915){addProficiency(key,100);continue}if(q.x>=730&&q.x<=805){breakthroughMartial(key);continue}}if(martialTab==='spear'){if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565)martialPoints+=3;else if(q.y>=297&&q.y<=347){if(q.x>=730&&q.x<=805)learnSweep();else if(q.x>=650&&q.x<=720&&spearPath.sweep)equippedSpear='sweep'}continue}if(martialTab==='bow'){if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565)martialPoints+=3;else if(q.y>=330&&q.y<=380){if(q.x>=730&&q.x<=805)learnRapid();else if(q.x>=650&&q.x<=720&&bowPath.rapid)equippedBow='rapid'}continue}if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565){martialPoints+=3;continue}if(q.y>=240&&q.y<=290){if(q.x>=650&&q.x<=720)equipSword('yude')}else if(q.y>=330&&q.y<=380){if(q.x>=730&&q.x<=805)addSwordSkill('peidao');else if(q.x>=650&&q.x<=720)equipSword('peidao')}continue}if(statsOpen){
+c.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches){let q=pos(t);if(win){if(q.x>=480&&q.x<=800&&q.y>=500&&q.y<=610)enterMap2();continue}if(sectOpen){sectTap(q);continue}if(questOpen){questTap(q);continue}if(shopOpen){shopTap(q);continue}if(npcDialogue){if(q.x>=900&&q.x<=1040&&q.y>=240&&q.y<=300){npcDialogue=null;resetJoy()}else if(q.x>=805&&q.x<=1000&&q.y>=430&&q.y<=490)advanceNPC();continue}if(worldMapOpen&&q.x>=690&&q.x<=870&&q.y>=120&&q.y<=175){worldMapOpen=false;worldMapQuestId=null;openQuests();continue}if(worldMapOpen){if(q.x>=880&&q.x<=1000&&q.y>=120&&q.y<=175){worldMapOpen=false;worldMapQuestId=null;resetJoy()}continue}if(togglePlayerStatus(q)||toggleCombatMenu(q))continue;if(!bagOpen&&!statsOpen&&!martialOpen&&!gameOver&&(potionQuickTap(q)||chestTap(q)))continue;if(!martialOpen&&!statsOpen&&!bagOpen&&mapId===3&&!gameOver){const n=npcAt(mapId,p,q)||(q.x>=535&&q.x<=745&&q.y>=540&&q.y<=594?nearbyNPC(mapId,p):null);if(openNPC(n))continue}if(martialOpen){if(q.y>=112&&q.y<=160){if(q.x>=650&&q.x<=760)martialTab=jobProfile().tab;else if(q.x>=775&&q.x<=885)martialTab='light';continue}if(martialTab==='light'){if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565)martialPoints+=3;else if(q.y>=240&&q.y<=290){if(q.x>=730&&q.x<=805)learnWater();else if(q.x>=650&&q.x<=720)toggleWater()}else if(q.y>=330&&q.y<=380){if(q.x>=730&&q.x<=805)learnWolf();else if(q.x>=650&&q.x<=720)toggleWolf()}continue}if(martialTab!==jobProfile().tab)continue;if(martialTab==='spear'?q.y>=369&&q.y<=419:q.y>=420&&q.y<=470){if(q.x>=650&&q.x<=720){toggleSecondary();continue}if(q.x>=730&&q.x<=805&&!isLearnedMartial(secondaryConfig().key)){learnSecondary();continue}}const growthRow=growthRows(martialTab).find(([y,key])=>isLearnedMartial(key)&&q.y>=y+5&&q.y<=y+55);if(growthRow){const key=growthRow[1];if(q.x>=825&&q.x<=915){addProficiency(key,100);continue}if(q.x>=730&&q.x<=805){breakthroughMartial(key);continue}}if(martialTab==='spear'){if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565)martialPoints+=3;else if(q.y>=297&&q.y<=347){if(q.x>=730&&q.x<=805)learnSweep();else if(q.x>=650&&q.x<=720&&spearPath.sweep)equippedSpear='sweep'}continue}if(martialTab==='bow'){if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565)martialPoints+=3;else if(q.y>=330&&q.y<=380){if(q.x>=730&&q.x<=805)learnRapid();else if(q.x>=650&&q.x<=720&&bowPath.rapid)equippedBow='rapid'}continue}if(q.x>=390&&q.x<=815&&q.y>=515&&q.y<=565){martialPoints+=3;continue}if(q.y>=240&&q.y<=290){if(q.x>=650&&q.x<=720)equipSword('yude')}else if(q.y>=330&&q.y<=380){if(q.x>=730&&q.x<=805)addSwordSkill('peidao');else if(q.x>=650&&q.x<=720)equipSword('peidao')}continue}if(statsOpen){
   if(q.x>=520&&q.x<=595){
     const row=statRows.findIndex((_,i)=>q.y>=296+i*61&&q.y<=342+i*61);
     if(row>=0)addStat(statRows[row][1]);

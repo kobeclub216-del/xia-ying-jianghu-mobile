@@ -88,6 +88,51 @@ async function run() {
     await page.locator('#nameInput').fill('回歸劍俠');
     await page.locator('#startBtn').tap();
     await page.locator('#game').waitFor({state: 'visible'});
+    await page.waitForFunction(() => Boolean(window.jianghuGame));
+    const catalogErrors = await value(`(() => {
+      const errors=[];
+      const check=(ok,entry)=>{if(!ok)errors.push(entry)};
+      const reachable=new Set([2]);
+      for(const id of reachable)for(const portal of worldMaps[id].portals||[]){
+        check(Boolean(worldMaps[portal.to]),'unknown portal '+id+'→'+portal.to);
+        if(!worldMaps[portal.to])continue;
+        check(Boolean(worldMaps[portal.to].portals?.some(edge=>edge.to===id)),'no return portal '+id+'→'+portal.to);
+        reachable.add(portal.to);
+      }
+      const chestIds=new Set();
+      for(const chest of chestCatalog){
+        check(!chestIds.has(chest.id),'duplicate chest '+chest.id);
+        chestIds.add(chest.id);
+        check(reachable.has(chest.map),'unreachable chest '+chest.id);
+        check(!chest.item||Object.hasOwn(itemData,chest.item),'unknown chest item '+chest.id);
+      }
+      const questIds=new Set();
+      for(const quest of questCatalog){
+        check(!questIds.has(quest.id),'duplicate quest '+quest.id);
+        questIds.add(quest.id);
+        check(villageNPCs.some(npc=>npc.id===quest.npc),'unknown quest NPC '+quest.id);
+        check(quest.map===undefined||reachable.has(quest.map),'unreachable quest '+quest.id);
+        check(quest.kind!=='kill'||Object.hasOwn(monsterCatalog,quest.target),'unknown quest kill target '+quest.id);
+        check(!quest.boss||monsterCatalog[quest.boss]?.rank==='Boss','invalid quest Boss '+quest.id);
+        check((quest.checks||[]).every(id=>chestCatalog.some(chest=>chest.id===id&&chest.map===quest.map)),'unknown or misplaced exploration '+quest.id);
+        const reward=questRewards[quest.id];
+        check(quest.id===firstCommissionId||Boolean(reward),'missing quest reward '+quest.id);
+        check(!reward?.item||Object.hasOwn(itemData,reward.item),'unknown reward item '+quest.id);
+      }
+      for(const [id,map] of Object.entries(worldMaps)){
+        if(map.kind!=='hunting')continue;
+        check(reachable.has(Number(id)),'unreachable hunting area '+id);
+        for(const enemy of makeHuntingArea(Number(id)))check(Object.hasOwn(monsterCatalog,enemy.monsterId),'unknown monster '+enemy.monsterId+' in '+id);
+      }
+      for(const [job,profile] of Object.entries(jobProfiles)){
+        check(itemData[profile.starter]?.type===profile.type,'invalid starter '+job);
+        const reward=itemData[a460BossWeapon(job)];
+        check(reward?.type===profile.type&&reward?.tier===1,'invalid first commission weapon '+job);
+      }
+      return errors;
+    })()`);
+    assert.deepEqual(catalogErrors, [], 'world, encounter, quest and equipment references');
+    console.log('World catalog references passed');
     assert.equal(await value('jianghuGame.snapshot().playerName'), '回歸劍俠');
     await page.evaluate(() => {
       npcDialogue = null;

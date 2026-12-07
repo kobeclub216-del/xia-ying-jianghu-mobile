@@ -1,6 +1,13 @@
 // Optional pacing check. Reads Canvas state for observation and uses touch for gameplay.
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
+const profiles={
+  sword:{job:'劍俠',weapon:'青鋼長劍',range:96,vertical:65},
+  bow:{job:'遊俠',weapon:'青木長弓',range:500,vertical:240},
+  spear:{job:'武者',weapon:'精鐵長槍',range:175,vertical:85}
+};
+const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
+assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM || undefined});
   try{
@@ -9,7 +16,8 @@ const {chromium} = require('playwright');
     await page.goto(new URL('a4-59-playtest.html', process.env.GAME_TEST_URL || 'http://127.0.0.1:8765').href);
     await page.locator('#homeNew').tap();
     await page.getByRole('button',{name:'建立角色',exact:true}).first().tap();
-    await page.locator('#nameInput').fill('自然劍俠');
+    await page.locator('#nameInput').fill('自然'+profile.job);
+    await page.locator('button[data-job="'+profile.job+'"]').tap();
     await page.locator('#startBtn').tap();
     const box=await page.locator('#game').boundingBox();
     const point=(x,y)=>({x:box.x+x*box.width/1280,y:box.y+y*box.height/720});
@@ -32,6 +40,7 @@ const {chromium} = require('playwright');
     }));
     const approach=async(s,x,y)=>move(x-s.x,(y-s.y)/.72,Math.max(55,Math.min(290,Math.hypot(x-s.x,y-s.y)*3.4)));
     let deaths=0,lastStage,finishingLevel;
+    const startedAt=Date.now();
     const fight=async s=>{
       if(s.hp<s.max-30&&s.potions&&!s.potionCD){await tap(1080,125);return}
       if(s.att>0){await new Promise(resolve=>setTimeout(resolve,80));return}
@@ -39,8 +48,8 @@ const {chromium} = require('playwright');
       if(!enemy)return;
       const dx=enemy.x-s.x,dy=enemy.y-s.y;
       if(Math.abs(dx)>12&&Math.sign(dx)!==s.face){await move(dx,0,65);return}
-      if(s.skillCD<=0&&dx*s.face>=0&&Math.hypot(dx,dy)<190){await tap(1030,450);return}
-      if(Math.abs(dx)<96&&Math.abs(dy)<65){await tap(1100,570);return}
+      if(profile===profiles.sword&&s.skillCD<=0&&dx*s.face>=0&&Math.hypot(dx,dy)<190){await tap(1030,450);return}
+      if(Math.abs(dx)<profile.range&&Math.abs(dy)<profile.vertical){await tap(1100,570);return}
       await approach(s,enemy.x,enemy.y);
     };
     const deadline=Date.now()+170000;
@@ -85,11 +94,11 @@ const {chromium} = require('playwright');
     assert.ok(reward);
     await tap(910,230);
     await tap(980,475);
-    assert.equal((await read()).equipped,'青鋼長劍');
+    assert.equal((await read()).equipped,profile.weapon);
     assert.equal(await page.evaluate(()=>questStates.firstPineCommission.finished),true);
     await tap(1116,57);
     await talk();
     assert.ok(await page.evaluate(()=>questRows().some(quest=>quest.id==='pineRegion')));
-    console.log(JSON.stringify({finishingLevel,arrivalLevel,clearLevel,deaths,reward}));
+    console.log(JSON.stringify({job:profile.job,finishingLevel,arrivalLevel,clearLevel,deaths,reward,seconds:Math.round((Date.now()-startedAt)/1000)}));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

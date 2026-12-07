@@ -134,6 +134,55 @@ async function run() {
     assert.deepEqual(catalogErrors, [], 'world, encounter, quest and equipment references');
     console.log('World catalog references passed');
     assert.equal(await value('jianghuGame.snapshot().playerName'), '回歸劍俠');
+    const trainingHints=await page.evaluate(() => {
+      const savedLevel=level;
+      const savedQuests=questStates;
+      try {
+        level=4;
+        questStates={firstPineCommission:{progress:0}};
+        const hints=[firstCommissionTrainingHint()];
+        questStates.patrol={progress:1};
+        hints.push(firstCommissionTrainingHint());
+        questStates.patrol.progress=3;
+        hints.push(firstCommissionTrainingHint());
+        questStates.patrol.claimed=true;
+        hints.push(firstCommissionTrainingHint());
+        questStates.training={progress:3,claimed:true};
+        hints.push(firstCommissionTrainingHint());
+        level=11;
+        hints.push(firstCommissionTrainingHint());
+        level=4;
+        questStates.firstPineCommission.progress=3;
+        hints.push(firstCommissionTrainingHint());
+        return hints;
+      } finally {
+        level=savedLevel;
+        questStates=savedQuests;
+      }
+    });
+    assert.match(trainingHints[0],/林伯.*山寨巡查/);
+    assert.match(trainingHints[1],/山寨外圍.*1\/3/);
+    assert.match(trainingHints[2],/向林伯交付/);
+    assert.match(trainingHints[3],/周師傅.*實戰磨練/);
+    assert.match(trainingHints[4],/黑風洞/);
+    assert.deepEqual(trainingHints.slice(5),['','']);
+    const growth=await page.evaluate(() => {
+      const savedLevel=level;
+      try {
+        const detour = 3*(monsterCatalog.bandit.exp+monsterCatalog.guard.exp)+questRewards.patrol.exp+questRewards.training.exp;
+        level=4;
+        const initialExp=23;
+        const nextLevelCost=expNeed();
+        const remaining=Array.from({length:7},(_,index)=>{level=index+4;return expNeed()})
+          .reduce((total,cost)=>total+cost,0)-initialExp-detour;
+        return {detour,expAfterLevelUp:initialExp+detour-nextLevelCost,remaining};
+      } finally {
+        level=savedLevel;
+      }
+    });
+    assert.deepEqual(growth,{detour:237,expAfterLevelUp:60,remaining:2330});
+    console.log('Onboarding guidance and existing training rewards passed');
+
     await page.evaluate(() => {
       npcDialogue = null;
       enemies = [makeHuntingEnemy('bandit', p.x + 60, p.y, 5)];
@@ -162,6 +211,15 @@ async function run() {
     // Exercise the actual portal, NPC dialogue and quest list through touch.
     await value('enterHuntingMap(2); p.x=100; p.y=410; enemies=[]');
     await holdJoystick(150, 560, 3);
+    await value('p.x=900; p.y=385');
+    await tap(900, 385);
+    await tap(910, 460);
+    await tap(910, 460);
+    assert.equal(await value('sectOpen'), true);
+    await tap(400, 490);
+    assert.ok(await value('questOpen && questNPC==="mentor" && questRows().some(q=>q.id==="training")'));
+    await tap(965, 140);
+
     await value('p.x=1050; p.y=300');
     await tap(1050, 250);
     assert.equal(await value('npcDialogue?.id'), 'traveler');

@@ -352,7 +352,7 @@ function restoreSect(id,job){return sectCatalog.some(a=>a.id===id&&a.job===job)?
 function joinSect(id){const a=sectForJob(playerJob);if(sectId)return '已加入門派';if(!a||a.id!==id)return '職業不符';if(level<a.minLevel)return '需達到 Lv.'+a.minLevel;sectId=id;return '拜師成功：'+a.name}
 function openSect(){npcDialogue=null;questOpen=false;sectOpen=true;sectNotice='';resetJoy()}
 function sectTap(q){if(q.x>=900&&q.x<=1030&&q.y>=110&&q.y<=170){sectOpen=false;resetJoy();return}if(sectId&&q.x>=280&&q.x<=710&&q.y>=530&&q.y<=565){sectNotice=highTrialAction();return}if(sectId&&q.x>=720&&q.x<=1000&&q.y>=530&&q.y<=565){sectNotice=redeemSectReward();return}if(q.y>=460&&q.y<=520){if(q.x>=550&&q.x<=710){sectNotice=trialAction();return}if(q.x>=280&&q.x<=540){sectOpen=false;openQuests('mentor')}else if(q.x>=720&&q.x<=1000){const a=sectForJob(playerJob);if(a)sectNotice=sectId?learnSectArt():joinSect(a.id)}}}
-function drawSect(){const a=sectForJob(playerJob);ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,110,780,460,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 26px sans-serif';ctx.fillText('周師傅｜拜師學藝',280,155);ctx.fillText('關閉 ×',910,155);if(a){ctx.font='bold 30px sans-serif';ctx.fillText(a.name,300,235);ctx.font='22px sans-serif';ctx.fillText('適合職業：'+a.job,300,285);ctx.fillText('入門條件：Lv.'+a.minLevel,300,325);ctx.fillText(sectId?'門派貢獻：'+sectContribution:'尚未加入門派',300,365);ctx.font='18px sans-serif';ctx.fillText(sectNotice,300,420);hudPanel(720,460,280,60,false);ctx.fillText(sectId?(sectArt?'已習得心法':'學習心法'):'確認拜師',800,497);if(sectId){const art=sectArts[sectId];ctx.font='17px sans-serif';ctx.fillText(art.name+'｜Lv.8、專屬武學 Lv.3、2 武學點',300,395,690)}}hudPanel(280,460,260,60,false);ctx.fillText('師傅委託',350,497);if(sectId){hudPanel(550,460,160,60,false);ctx.fillText('大圓滿試煉',560,497);hudPanel(720,530,280,35,false);ctx.font='16px sans-serif';ctx.fillText(sectRedeemed?'武器已兌換':'兌換 '+sectRewardItems[sectId]+'｜50貢獻',735,553,255);hudPanel(280,530,430,35,false);ctx.fillText(highTrial?.done?'高階大圓滿｜傷害 +10%':highTrial?'高階試煉：斷崖狂刀 '+highTrial.progress+'/2':'高階大圓滿試煉',295,553,400);ctx.fillText(sectTrial?.done?'試煉已完成':sectTrial?'試煉：山寨隊長 '+sectTrial.progress+'/5':'試煉：專屬武學 Lv.10 滿熟練度',300,445,690)}ctx.restore()}
+function drawSect(){const a=sectForJob(playerJob);ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,110,780,460,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 26px sans-serif';ctx.fillText('周師傅｜拜師學藝',280,155);ctx.fillText('關閉 ×',910,155);if(a){ctx.font='bold 30px sans-serif';ctx.fillText(a.name,300,235);ctx.font='22px sans-serif';ctx.fillText('適合職業：'+a.job,300,285);ctx.fillText('入門條件：Lv.'+a.minLevel,300,325);ctx.fillText(sectId?'門派貢獻：'+sectContribution:'尚未加入門派',300,365);ctx.font='18px sans-serif';ctx.fillText(sectNotice,300,420);hudPanel(720,460,280,60,false);ctx.fillText(sectId?(sectArt?'已習得心法':'學習心法'):'確認拜師',800,497);if(sectId){const art=sectArts[sectId];ctx.font='17px sans-serif';ctx.fillText(art.name+'｜Lv.8、專屬武學 Lv.3、2 武學點',300,395,690)}}hudPanel(280,460,260,60,false);ctx.fillStyle='#fff1d6';ctx.fillText('師傅委託',350,497);if(sectId){hudPanel(550,460,160,60,false);ctx.fillText('大圓滿試煉',560,497);hudPanel(720,530,280,35,false);ctx.font='16px sans-serif';ctx.fillText(sectRedeemed?'武器已兌換':'兌換 '+sectRewardItems[sectId]+'｜50貢獻',735,553,255);hudPanel(280,530,430,35,false);ctx.fillText(highTrial?.done?'高階大圓滿｜傷害 +10%':highTrial?'高階試煉：斷崖狂刀 '+highTrial.progress+'/2':'高階大圓滿試煉',295,553,400);ctx.fillText(sectTrial?.done?'試煉已完成':sectTrial?'試煉：山寨隊長 '+sectTrial.progress+'/5':'試煉：專屬武學 Lv.10 滿熟練度',300,445,690)}ctx.restore()}
 const regionalQuestCatalog=[{id:'pineRegion',npc:'traveler',title:'赤松除患',kind:'regional',map:6,count:20,description:'赤松林狩獵20隻怪物',checks:[]},{id:'cliffRegion',npc:'traveler',title:'斷崖討伐',kind:'regional',map:7,count:25,boss:'cliffBoss',description:'狩獵25隻、擊敗斷崖狂刀',checks:[]},{id:'frostRegion',npc:'traveler',title:'寒霧尋蹤',kind:'regional',map:8,count:30,description:'狩獵30隻、寶箱、雪中遺卷',checks:['frostCache','frostEncounter']},{id:'moonRegion',npc:'traveler',title:'玄月秘聞',kind:'regional',map:9,count:40,boss:'moonBoss',description:'狩獵40隻、Boss、寶箱、奇遇',checks:['moonCache','moonEncounter']}];
 const dailyQuestCatalog=[{id:'dailyPine',npc:'traveler',title:'每日・赤松懸賞',kind:'regional',daily:true,map:6,count:12,description:'每日狩獵赤松林怪物12隻'},{id:'dailyCliff',npc:'traveler',title:'每日・斷崖懸賞',kind:'regional',daily:true,map:7,count:15,description:'每日狩獵斷崖谷怪物15隻'},{id:'dailyElitePine',npc:'traveler',title:'每日・赤松精英',kind:'kill',target:'marksman',daily:true,map:6,count:5,description:'擊敗赤松弓衛5名'},{id:'dailyEliteFrost',npc:'traveler',title:'每日・寒霧精英',kind:'kill',target:'frostArcher',daily:true,map:8,count:5,description:'擊敗寒霧弓衛5名'},{id:'dailyBossCliff',npc:'traveler',title:'每日・斷崖狂刀',kind:'kill',target:'cliffBoss',daily:true,map:7,count:1,description:'討伐斷崖狂刀1次'},{id:'dailyBossFrost',npc:'traveler',title:'每日・寒霧刀尊',kind:'kill',target:'frostBoss',daily:true,map:8,count:1,description:'討伐寒霧刀尊1次'},{id:'dailyBossMoon',npc:'traveler',title:'每日・玄月戰將',kind:'kill',target:'moonBoss',daily:true,map:9,count:1,description:'討伐玄月戰將1次'}];
 let bountyReputation=0,bountyLastDay='';
@@ -492,6 +492,21 @@ function firstCommissionHint(){
  const next=firstCommissionNextMap();
  return goal+(next?'　› '+worldMaps[next].name:'');
 }
+function firstCommissionTrainingHint(){
+ const active=questStates[firstCommissionId];
+ if(!firstCommissionVisible()||level>=11||active?.progress>=firstCommission.count)return '';
+ const recommended='赤松林建議 Lv.11–13｜';
+ const next=[
+  {id:'patrol',npc:'林伯',location:'山寨外圍'},
+  {id:'training',npc:'周師傅',location:'黑風山道'}
+ ].find(step=>!questStates[step.id]?.claimed);
+ if(!next)return recommended+'可在黑風洞繼續磨練或前往赤松林';
+ const quest=questCatalog.find(q=>q.id===next.id);
+ const state=questStates[next.id];
+ if(!state)return recommended+'可先找'+next.npc+'接「'+quest.title+'」';
+ if(questReady(quest,state))return recommended+'可先回竹林村向'+next.npc+'交付「'+quest.title+'」';
+ return recommended+'可先在'+next.location+'完成「'+quest.title+'」 '+state.progress+'/'+quest.count;
+}
 function openQuests(npc=null){questNPC=npc;questPage=0;questOpen=true;questNotice='';npcDialogue=null;resetJoy()}
 function questLastPage(rows){return Math.max(0,Math.ceil(rows.length/3)-1)}
 function questRows(){
@@ -570,9 +585,10 @@ function drawQuests(){
   ctx.fillText('上一頁',700,540);
   ctx.fillText('下一頁',900,540);
  }
- if(rows[0]?.id===firstCommissionId&&level<11&&!questStates[firstCommissionId]?.claimed){
+ const trainingHint=rows.some(q=>q.id===firstCommissionId)?firstCommissionTrainingHint():'';
+ if(trainingHint){
   ctx.font='16px sans-serif';
-  ctx.fillText('赤松林建議 Lv.11–13。可先完成山寨巡查和實戰磨練，再繼續前往。',280,560,690);
+  ctx.fillText(trainingHint,280,560,690);
  }
  ctx.restore();
 }
@@ -611,7 +627,12 @@ let worldMapOpen=false;
 const worldMapOrder=[1,3,2,4,5,6,7,8,9];
 const worldMapLevels={1:'Lv.1–5',2:'Lv.4–5',3:'安全區',4:'Lv.6–8',5:'Lv.8–12',6:'Lv.11–13',7:'Lv.14–18',8:'Lv.18–21',9:'Lv.22–25'};
 function worldMapRows(id){return worldMapOrder.map(key=>({key,name:worldMaps[key].name,level:worldMapLevels[key],current:key===id,adjacent:!!worldMaps[id]?.portals?.some(a=>a.to===key)}))}
-function drawWorldMap(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(280,120,720,470,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);worldMapRows(mapId).forEach((r,i)=>{const y=180+i*41;ctx.fillStyle=r.current?'#355f52':'#29343d';ctx.fillRect(310,y,660,37);ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(r.name,330,y+27);ctx.font='18px sans-serif';ctx.fillText(r.level,590,y+27);ctx.fillText(r.current?'目前位置':r.key===firstCommissionNextMap()?'› 任務下一站':r.adjacent?'相鄰區域':'',810,y+27)});ctx.font='16px sans-serif';ctx.fillText(firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。',310,570,640);ctx.restore()}
+function drawWorldMap(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);const trainingHint=firstCommissionTrainingHint();hudPanel(280,120,720,trainingHint?482:470,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);worldMapRows(mapId).forEach((r,i)=>{const y=180+i*41;ctx.fillStyle=r.current?'#355f52':'#29343d';ctx.fillRect(310,y,660,37);ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(r.name,330,y+27);ctx.font='18px sans-serif';ctx.fillText(r.level,590,y+27);ctx.fillText(r.current?'目前位置':r.key===firstCommissionNextMap()?'› 任務下一站':r.adjacent?'相鄰區域':'',810,y+27)});ctx.font='16px sans-serif';ctx.fillText(firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。',310,trainingHint?563:570,640);
+ if(trainingHint){
+  ctx.fillStyle='#f4ddb0';
+  ctx.fillText(trainingHint,310,586,660);
+ }
+ ctx.restore()}
 const combatMenuIcons=[
   {id:'quest',x:740,label:'任務'},
   {id:'map',x:834,label:'地圖'},

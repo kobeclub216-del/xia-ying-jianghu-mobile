@@ -536,6 +536,15 @@ function questTap(q){
   questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':a.id===firstCommissionId?'無法接取，請確認存檔':'無法接取';
  }
 }
+function questTrackerLocation(q){
+ const state=questStates[q.id];
+ if(!state||state.claimed)return '';
+ const isReady=questReady(q,state);
+ const npc=villageNPCs.find(n=>n.id===q.npc);
+ if(isReady)return npc?'竹林村・'+npc.name:'';
+ if(q.map)return worldMaps[q.map]?.name||'';
+ return npc?'委託人・'+npc.name:'';
+}
 function drawQuests(){
  const rows=questRows();
  ctx.save();
@@ -575,12 +584,23 @@ function drawQuests(){
    hudPanel(785,y+12,205,64,false);
    ctx.fillStyle='#fff1d6';
    ctx.font='18px sans-serif';
-   ctx.fillText(questStatus(q),795,y+49,185);
+   const status=questStatus(q);
+   const location=questNPC?'':questTrackerLocation(q);
+   ctx.fillText(status,795,y+(location?40:49),185);
+   if(location){
+    ctx.fillStyle='#f4ddb0';
+    ctx.font='16px sans-serif';
+    ctx.fillText(location,795,y+64,185);
+   }
   }
  });
  ctx.fillStyle='#fff1d6';
  ctx.font='18px sans-serif';
  ctx.fillText(questNotice||(!rows.length?'尚未接取任務':'目標達成後等待交付'),280,540,400);
+ if(!rows.length&&!questNPC){
+  ctx.fillStyle='#f4ddb0';
+  ctx.fillText('前往竹林村，與有任務標記的人物交談。',300,230,670);
+ }
  if(rows.length>3){
   ctx.fillText('上一頁',700,540);
   ctx.fillText('下一頁',900,540);

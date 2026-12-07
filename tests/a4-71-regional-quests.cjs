@@ -64,6 +64,8 @@ check('milestone permanent and no repeat','questStates.rep100.claimed&&silver===
 // Exercise the tracker through its normal open, tap and draw entry points.
 vm.runInContext(slice('function openQuests(', 'let npcDialogue=')+`
 let npcDialogue=null, W=1280, H=720, questText=[], questTextColors={};
+const villageNPCs=[{id:'traveler',name:'秦遠'}];
+const worldMaps={6:{name:'赤松林'},7:{name:'斷崖谷'}};
 function resetJoy() {}
 function hudPanel() {ctx.fillStyle='#142420'}
 const ctx={save(){},restore(){},fillRect(){},fillText(text){questText.push(text);questTextColors[text]=this.fillStyle}};
@@ -77,6 +79,10 @@ run('fakeNow+=60000;renderTracker()');
 check('rollover returns to the last available tracker page', 'questPage===0&&questText.includes("赤松除患")&&!questText.includes("下一頁")');
 const luminance=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
  .reduce((total,c,i)=>total+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4),0);
+check('active quest displays area', 'questText.includes("赤松林")');
+run('questStates.pineRegion.progress=20;renderTracker()');
+check('ready quest displays handoff NPC', 'questText.includes("竹林村・秦遠")&&questText.includes("返回交付")');
+run('questStates.pineRegion.progress=0;renderTracker()');
 const questColors=run('questTextColors');
 for(const label of ['赤松除患','赤松林狩獵20隻怪物','獎勵：經驗 350｜銀兩 300｜強化石 10','0/20']){
  const color=questColors[label];
@@ -85,6 +91,7 @@ for(const label of ['赤松除患','赤松林狩獵20隻怪物','獎勵：經驗
  passed++;
 }
 run('questStates={};renderTracker()');
+check('empty tracker shows where to pick up quests','questText.includes("前往竹林村，與有任務標記的人物交談。")');
 check('empty tracker renders on page zero', 'questPage===0&&questText.includes("尚未接取任務")');
 
 // Execute actual runtime functions with isolated dependencies.

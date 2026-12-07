@@ -8,6 +8,8 @@ const profiles={
 };
 const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
+const route=process.env.GAME_TEST_ROUTE || 'direct';
+assert.ok(['direct','training'].includes(route),'GAME_TEST_ROUTE must be direct or training');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM || undefined});
   try{
@@ -32,19 +34,22 @@ assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
     };
     const read=()=>page.evaluate(()=>({
       x:p.x,y:p.y,face:p.face,hp:p.hp,max:p.max,level,mapId,stage,win,gameOver,skillCD,att:p.attT,
-      enemies:enemies.filter(e=>e.hp>0&&!e.returning).map(({x,y,hp,chargeT})=>({x,y,hp,chargeT})),
+      enemies:enemies.filter(e=>e.hp>0&&!e.returning).map(({x,y,hp,chargeT,monsterId})=>({x,y,hp,chargeT,monsterId})),
       loot:loot&&!loot.picked?{x:loot.x,y:loot.y}:null,
       potions:potions['金創藥'],potionCD,portals:worldMaps[mapId].portals,
       progress:questStates.firstPineCommission?.progress,
+      patrol:questStates.patrol?.progress, training:questStates.training?.progress,
+      exp, armor:Object.values(gear).map(baseName),
       equipped:baseName(equipped), reward:questStates.firstPineCommission?.rewardId
     }));
     const approach=async(s,x,y)=>move(x-s.x,(y-s.y)/.72,Math.max(55,Math.min(290,Math.hypot(x-s.x,y-s.y)*3.4)));
     let deaths=0,lastStage,finishingLevel;
     const startedAt=Date.now();
-    const fight=async s=>{
+    const fight=async (s,target)=>{
       if(s.hp<s.max-30&&s.potions&&!s.potionCD){await tap(1080,125);return}
       if(s.att>0){await new Promise(resolve=>setTimeout(resolve,80));return}
-      const enemy=s.enemies.sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y))[0];
+      const ordered=s.enemies.sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
+      const enemy=(target&&ordered.find(e=>e.monsterId===target))||ordered[0];
       if(!enemy)return;
       const dx=enemy.x-s.x,dy=enemy.y-s.y;
       if(Math.abs(dx)>12&&Math.sign(dx)!==s.face){await move(dx,0,65);return}
@@ -52,7 +57,7 @@ assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
       if(Math.abs(dx)<profile.range&&Math.abs(dy)<profile.vertical){await tap(1100,570);return}
       await approach(s,enemy.x,enemy.y);
     };
-    const deadline=Date.now()+170000;
+    const deadline=Date.now()+(route==='training'?250000:170000);
     const until=async (done,step)=>{
       while(Date.now()<deadline){
         const s=await read();
@@ -75,16 +80,70 @@ assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
       else await approach(s,1210,330);
     });
     await travel(3);
-    const talk=async()=>{
-      await until(s=>Math.hypot(s.x-1050,s.y-250)<85,async s=>approach(s,1050,280));
-      await tap(1050,250);await tap(910,460);await tap(910,460);
+    const talk=async (id='traveler')=>{
+      const npc=await page.evaluate(id=>villageNPCs.find(n=>n.id===id),id);
+      await until(s=>Math.hypot(s.x-npc.x,s.y-npc.y)<85,async s=>approach(s,npc.x,npc.y+30));
+      await tap(npc.x,npc.y);
+      await tap(910,460);
+      await tap(910,460);
+      if(id==='mentor')await tap(410,490);
+      assert.ok(await page.evaluate(id=>questOpen&&questNPC===id,id),'open '+id+' quests');
+    };
+    const equipArmor=async name=>{
+      const itemIndex=await page.evaluate(name=>inventory.findIndex(id=>baseName(id)===name),name);
+      assert.ok(itemIndex>=0,name);
+      if(!await page.evaluate(()=>combatMenuExpanded))await tap(1210,57);
+      await tap(1116,57);
+      const targetPage=Math.floor(itemIndex/4);
+      while(await page.evaluate(()=>bagPage)!==targetPage){
+        const current=await page.evaluate(()=>bagPage);
+        await tap(current<targetPage?802:475,251);
+        assert.notEqual(await page.evaluate(()=>bagPage),current,'bag pagination');
+      }
+      await tap(620,295+itemIndex%4*62);
+      await tap(980,475);
+      await tap(1116,57);
+      assert.ok((await read()).armor.includes(name));
+    };
+    const train=async (npc,quest,map,monster,waitX,armor)=>{
+      await talk(npc);
+      assert.equal(await page.evaluate(()=>questRows()[0].id),quest);
+      await tap(910,230);
+      await tap(950,145);
+      for(const to of map===2?[2]:[2,4])await travel(to);
+      await until(s=>s[quest]===3,async s=>{
+        if(s.mapId!==map){
+          const next=s.mapId===3?2:map;
+          const portal=s.portals?.find(exit=>exit.to===next);
+          assert.ok(portal,'return to the training area');
+          await approach(s,portal.x,portal.y);
+        }else if(s.enemies.some(e=>e.monsterId===monster)||s.enemies.some(e=>Math.hypot(e.x-s.x,e.y-s.y)<135)){
+          await fight(s,monster);
+        }else if(Math.hypot(s.x-waitX,s.y-480)>25){
+          await approach(s,waitX,480);
+        }else await new Promise(resolve=>setTimeout(resolve,250));
+      });
+      for(const to of map===2?[3]:[2,3])await travel(to);
+      await talk(npc);
+      await tap(910,230);
+      assert.ok(await page.evaluate(id=>questStates[id].claimed,quest));
+      await tap(950,145);
+      await equipArmor(armor);
+      const s=await read();
+      console.log(JSON.stringify({training:quest,level:s.level,exp:s.exp,deaths}));
     };
     await talk();
     assert.equal(await page.evaluate(()=>questRows()[0].id),'firstPineCommission');
     await tap(910,230);
     await tap(950,145);
+    if(route==='training'){
+      await train('elder','patrol',2,'bandit',830,'青紋衣');
+      await train('mentor','training',4,'guard',360,'玄鐵冠');
+    }
     for(const map of [2,4,5,6])await travel(map);
-    const arrivalLevel=(await read()).level;
+    const arrival=await read();
+    const arrivalLevel=arrival.level;
+    const deathsBeforePine=deaths;
     await until(s=>s.progress===3,async s=>{
       if(s.mapId===6)await fight(s);
       else {
@@ -106,6 +165,6 @@ assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
     await tap(1116,57);
     await talk();
     assert.ok(await page.evaluate(()=>questRows().some(quest=>quest.id==='pineRegion')));
-    console.log(JSON.stringify({job:profile.job,finishingLevel,arrivalLevel,clearLevel,deaths,reward,seconds:Math.round((Date.now()-startedAt)/1000)}));
+    console.log(JSON.stringify({job:profile.job,route,finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deaths,deathsBeforePine,reward,seconds:Math.round((Date.now()-startedAt)/1000)}));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

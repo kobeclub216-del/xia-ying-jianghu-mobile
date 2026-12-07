@@ -274,6 +274,24 @@ async function run() {
     await tap(740, 57);
     assert.ok(await value('questOpen && questNPC === null && !worldMapOpen'));
     assert.ok(await value('questRows().some(q=>q.id==="dailyPine")'));
+    assert.deepEqual(await value(`(() => {
+      const byId=id=>questCatalog.find(q=>q.id===id);
+      const saved=questStates;
+      try {
+        questStates={
+          patrol:{progress:3},training:{progress:1},dailyPine:{progress:2},
+          rep100:{progress:0},firstPineCommission:{progress:3}
+        };
+        return ['patrol','training','dailyPine','rep100','firstPineCommission']
+          .map(id=>questTrackerLocation(byId(id)));
+      } finally {
+        questStates=saved;
+      }
+    })()`), ['竹林村・林伯','黑風山道','赤松林','委託人・秦遠','竹林村・秦遠']);
+    const priorReputation = await value('bountyReputation');
+    await tap(905, 232);
+    assert.equal(await value('bountyReputation'), priorReputation);
+
     await tap(965, 140);
     assert.equal(await value('questOpen'), false);
     await tap(1210, 57);

@@ -10,7 +10,8 @@ const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 const route=process.env.GAME_TEST_ROUTE || 'direct';
 const buySupplies=process.env.GAME_TEST_SUPPLIES === '1';
-const continueToCliff=process.env.GAME_TEST_POST_PINE === '1';
+const fullPine=process.env.GAME_TEST_POST_PINE === 'full';
+const continueToCliff=fullPine || process.env.GAME_TEST_POST_PINE === '1';
 assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must be direct, training or shared');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM || undefined});
@@ -36,9 +37,9 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
     };
     const read=()=>page.evaluate(()=>({
       x:p.x,y:p.y,face:p.face,hp:p.hp,max:p.max,level,mapId,stage,win,gameOver,skillCD,att:p.attT,
-      enemies:enemies.filter(e=>e.hp>0&&!e.returning).map(({x,y,hp,chargeT,monsterId})=>({x,y,hp,chargeT,monsterId})),
+      enemies:enemies.filter(e=>e.hp>0&&!e.returning).map(e=>({x:e.x,y:e.y,monsterId:e.monsterId,boss:monsterProfile(e).rank==='Boss'})),
       loot:loot&&!loot.picked?{x:loot.x,y:loot.y}:null,
-      potions:potions['金創藥'],silver,potionCD,portals:worldMaps[mapId].portals,
+      potions:potions['金創藥'],elixir:potions['回春丹'],silver,potionCD,portals:worldMaps[mapId].portals,
       activeRoute:activeQuestRoute()?.next, pine:questStates.pineRegion?.progress, cliff:questStates.cliffRegion?.progress,
       progress:questStates.firstPineCommission?.progress,
       patrol:questStates.patrol?.progress, training:questStates.training?.progress,
@@ -49,6 +50,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
     let deaths=0,lastStage,finishingLevel;
     const startedAt=Date.now();
     const fight=async (s,target)=>{
+      if(s.hp<=s.max-75&&s.elixir&&!s.potionCD){await tap(1190,125);return}
       if(s.hp<s.max-30&&s.potions&&!s.potionCD){await tap(1080,125);return}
       if(s.att>0){await new Promise(resolve=>setTimeout(resolve,80));return}
       const ordered=s.enemies.sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
@@ -210,9 +212,9 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
     let postPine;
     if(continueToCliff){
       const segmentStart=Date.now(), deathsAtReward=deaths;
-      deadline=segmentStart+120000;
+      deadline=segmentStart+(fullPine?600000:120000);
       const elapsed=()=>Math.round((Date.now()-segmentStart)/1000);
-      const checkpoint=s=>({level:s.level,exp:s.exp,hp:s.hp,deaths:deaths-deathsAtReward,seconds:elapsed()});
+      const checkpoint=s=>({level:s.level,exp:s.exp,hp:s.hp,maxHp:s.max,deaths:deaths-deathsAtReward,seconds:elapsed()});
       postPine={reward:checkpoint(await read())};
       const selectQuest=async id=>{
         const index=await page.evaluate(id=>questRows().findIndex(q=>q.id===id),id);
@@ -239,8 +241,47 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       await followRoute('pineRegion',[2,4,5,6]);
       const pineKill=await until(s=>s.pine===1,s=>fight(s));
       postPine.pineKill=checkpoint(pineKill);
+      if(fullPine){
+        const count=await page.evaluate(()=>questCatalog.find(q=>q.id==='pineRegion').count);
+        assert.equal(count,20);
+        const huntEnd=await until(s=>s.pine>=count,async s=>{
+          const targets=s.enemies.filter(e=>!e.boss);
+          if(targets.length)await fight({...s,enemies:targets});
+          else await approach(s,s.x<640?950:280,s.y<390?500:290);
+        });
+        postPine.pineComplete=checkpoint(huntEnd);
+        console.log(JSON.stringify({job:profile.job,pineComplete:postPine.pineComplete}));
+        for(const next of [5,4,2,3]){
+          assert.equal((await read()).activeRoute,next);
+          await travel(next);
+        }
+        await talk();
+        const beforeClaim=await read();
+        await selectQuest('pineRegion');
+        assert.ok(await page.evaluate(()=>questStates.pineRegion.claimed));
+        const claim=await read();
+        const rewardSilver=await page.evaluate(()=>questRewards.pineRegion.silver);
+        assert.equal(claim.silver,beforeClaim.silver+rewardSilver);
+        await selectQuest('pineRegion');
+        assert.equal((await read()).silver,claim.silver,'repeat claim does not pay again');
+        postPine.pineClaim=checkpoint(claim);
+        await tap(950,145);
+        await openVillageNPC('merchant');
+        assert.ok(await page.evaluate(()=>shopOpen));
+        for(const y of [255,320]){
+          await tap(650,y);
+          await tap(850,550);
+          assert.equal(await page.evaluate(()=>shopNotice),'購買成功');
+        }
+        await tap(965,140);
+        const after=await read();
+        assert.equal(after.silver,claim.silver-50);
+        assert.equal(after.potions,claim.potions+1);
+        assert.equal(after.elixir,claim.elixir+1);
+        postPine.restock=checkpoint(after);
+      }
       await tap(740,57);
-      await followRoute('cliffRegion',[7]);
+      await followRoute('cliffRegion',fullPine?[2,4,5,6,7]:[7]);
       postPine.cliffArrival=checkpoint(await read());
       console.log(JSON.stringify({job:profile.job,cliffArrival:postPine.cliffArrival}));
       const cliffKill=await until(s=>s.cliff===1,s=>fight(s));

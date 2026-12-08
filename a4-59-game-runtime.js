@@ -325,7 +325,25 @@ function nearbyChest(){return chestCatalog.find(a=>a.map===mapId&&!openedChests[
 function openChest(id){const a=nearbyChest();if(!a||a.id!==id||p.hp<=0||gameOver||win)return '無法開啟';if(a.minLevel&&level<a.minLevel)return '需要 Lv.'+a.minLevel+' 才能參悟';if(a.item&&!createItem(a.item))return '背包已滿';openedChests[id]=true;addSilver(a.silver);const gained=Math.min(999-forgeOre,a.ore);forgeOre+=gained;if(a.points)martialPoints+=a.points;return (a.story?a.story+'：武學點 +'+a.points:'取得 '+a.item)+'、銀兩 '+a.silver+'、強化石 '+gained}
 function chestTap(q){const a=nearbyChest();if(!a||q.x<450||q.x>830||q.y<155||q.y>205)return false;chestNotice=openChest(a.id);chestNoticeT=3;return true}
 function drawChests(){ctx.save();for(const a of chestCatalog){if(a.map!==mapId||Math.hypot(p.x-a.x,p.y-a.y)>220)continue;if(a.story){ctx.fillStyle=openedChests[a.id]?'#777':'#d6c6ff';ctx.beginPath();ctx.moveTo(a.x,a.y-24);ctx.lineTo(a.x+14,a.y);ctx.lineTo(a.x,a.y+14);ctx.lineTo(a.x-14,a.y);ctx.closePath();ctx.fill();ctx.font='16px sans-serif';ctx.textAlign='center';ctx.fillText(a.story,a.x,a.y-32);continue}ctx.fillStyle='#503721';ctx.fillRect(a.x-19,a.y-16,38,25);ctx.fillStyle='#c5a36a';ctx.fillRect(a.x-19,a.y-16,38,4);ctx.fillRect(a.x-3,a.y-8,6,10);if(openedChests[a.id]){ctx.fillStyle='#30251c';ctx.fillRect(a.x-16,a.y-15,32,10)}}ctx.restore()}
-function drawChestAction(){if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||npcDialogue||shopOpen||questOpen||sectOpen)return;ctx.save();ctx.textAlign='center';ctx.font='bold 18px sans-serif';if(nearbyChest()){hudPanel(450,155,380,50,false);ctx.fillStyle='#f4ddb0';ctx.fillText(nearbyChest().story?'參悟奇遇：'+nearbyChest().story:'開啟隱藏寶箱',640,186)}if(chestNoticeT>0){ctx.fillStyle='#fff1bb';ctx.fillText(chestNotice,640,235,720)}ctx.restore()}
+function drawChestAction(){
+ if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||npcDialogue||shopOpen||questOpen||sectOpen)return;
+ const objective=nearbyChest();
+ ctx.save();
+ ctx.textAlign='center';
+ ctx.font='bold 18px sans-serif';
+ if(objective){
+  hudPanel(450,155,380,50,false);
+  ctx.fillStyle='#f4ddb0';
+  const levelHint=objective.minLevel&&level<objective.minLevel?'（需 Lv.'+objective.minLevel+'）':'';
+  const label=objective.story?'參悟奇遇：'+objective.story+levelHint:'開啟隱藏寶箱';
+  ctx.fillText(label,640,186,360);
+ }
+ if(chestNoticeT>0){
+  ctx.fillStyle='#fff1bb';
+  ctx.fillText(chestNotice,640,235,720);
+ }
+ ctx.restore();
+}
 function drawWorldPortals(next){for(const a of worldMaps[mapId]?.portals||[]){ctx.save();ctx.textAlign='center';ctx.strokeStyle='#e7c477';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(a.x,a.y+20,30,13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff1bb';ctx.font='bold 18px sans-serif';ctx.fillText((a.to===next?'› ':'')+a.label,a.x,a.y-28);ctx.restore()}}
 const villageNPCs=Object.freeze([
 {id:'elder',name:'林伯',role:'村民',x:330,y:385,color:'#79694c',lines:['少俠，歡迎來到竹林村。','東邊通往黑風山寨，山賊眾多，務必小心。']},
@@ -794,11 +812,25 @@ function questRouteHint(route){
  }
  return quest.title+' '+progress+(next?' › '+worldMaps[next].name:'');
 }
+function questRemainingObjectives(quest){
+ const state=questStates[quest.id];
+ const clues=[];
+ if(quest.boss&&!state?.bossDone)clues.push('擊敗'+monsterCatalog[quest.boss].name);
+ for(const id of quest.checks||[]){
+  if(openedChests[id])continue;
+  const objective=chestCatalog.find(entry=>entry.id===id);
+  if(!objective)continue;
+  if(!objective.story){clues.push('開啟隱藏寶箱');continue;}
+  const gate=objective.minLevel?'（Lv.'+objective.minLevel+'）':'';
+  clues.push('參悟'+objective.story+gate);
+ }
+ return clues.join('、');
+}
 function drawWorldMap(route){
  const {quest,destination,next}=route||{next:firstCommissionNextMap()};
- const trainingHint=destination?'':firstCommissionTrainingHint();
+ const extraHint=destination===3?'':route?questRemainingObjectives(quest):firstCommissionTrainingHint();
  ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
- hudPanel(280,120,720,trainingHint?482:470,true);
+ hudPanel(280,120,720,extraHint?482:470,true);
  ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);
  ctx.font='bold 20px sans-serif';ctx.fillText(mapQuestReturn?.npc?'返回委託':'任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);
  if(route){
@@ -820,10 +852,10 @@ function drawWorldMap(route){
  const routeNote=destination
   ? quest.title+'｜'+(destination===3?'可回報':route.progress)+'｜'+questTrackerLocation(quest)+(next?' › '+worldMaps[next].name:'')
   : firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。';
- ctx.fillText(routeNote,310,trainingHint?563:570,640);
- if(trainingHint){
+ ctx.fillText(routeNote,310,extraHint?563:570,640);
+ if(extraHint){
   ctx.fillStyle='#f4ddb0';
-  ctx.fillText(trainingHint,310,586,660);
+  ctx.fillText(extraHint,310,586,660);
  }
  ctx.restore();
 }

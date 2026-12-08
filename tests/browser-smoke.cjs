@@ -457,6 +457,21 @@ async function run() {
     await chooseQuest(visibleRoute,900);
     await tap(780,145);
     assert.equal(await value('questPage'),1,'return from the map restores the tracker page');
+    const mapClues = await page.evaluate(() => {
+      const fillText = ctx.fillText;
+      try {
+        return ['cliffRegion','frostRegion'].map(id => {
+          let clue;
+          ctx.fillText = (message,x,y) => {
+            if(x===310&&y===586)clue=message;
+          };
+          const quest=questCatalog.find(q=>q.id===id);
+          drawWorldMap({quest,destination:quest.map,next:2,progress:'0/'+quest.count});
+          return clue;
+        });
+      } finally { ctx.fillText = fillText; }
+    });
+    assert.deepEqual(mapClues,['擊敗斷崖狂刀','開啟隱藏寶箱、參悟雪中遺卷（Lv.18）']);
     await tap(965,140);
     await page.evaluate(() => {
       for (const id of ['patrol','supplies','training','cliffRegion','frostRegion'])
@@ -471,6 +486,35 @@ async function run() {
     });
     await tap(640, 180);
     assert.equal(await value('openedChests.frostCache'), true);
+    await page.evaluate(() => {
+      level = 17;
+      questStates.frostRegion={progress:30};
+      p.x=520;
+      p.y=540;
+    });
+    const frostQuest = 'questCatalog.find(q=>q.id==="frostRegion")';
+    assert.equal(await value('questRemainingObjectives('+frostQuest+')'),'參悟雪中遺卷（Lv.18）');
+    const encounterPrompt = await page.evaluate(() => {
+      let title;
+      const fillText = ctx.fillText;
+      ctx.fillText = (message,x,y) => { if(x===640&&y===186)title=message; };
+      try { drawChestAction(); } finally { ctx.fillText = fillText; }
+      return title;
+    });
+    assert.equal(encounterPrompt,'參悟奇遇：雪中遺卷（需 Lv.18）');
+    const frostSilver = await value('silver');
+    await tap(640,180);
+    assert.equal(await value('chestNotice'),'需要 Lv.18 才能參悟');
+    assert.equal(await value('silver'),frostSilver);
+    assert.equal(await value('questReady('+frostQuest+',questStates.frostRegion)'),false);
+    await value('level=18');
+    await tap(640,180);
+    assert.equal(await value('openedChests.frostEncounter'),true);
+    assert.equal(await value('silver'),frostSilver+180);
+    assert.equal(await value('questRemainingObjectives('+frostQuest+')'),'');
+    assert.equal(await value('questReady('+frostQuest+',questStates.frostRegion)'),true);
+    await tap(640,180);
+    assert.equal(await value('silver'),frostSilver+180);
     await checkBossLoot('frostBoss', '寒霧凝霜劍', 4, 0.12);
     await page.evaluate(() => { p.x = 1170; p.y = 410; });
     await holdJoystick(190, 560, 9);
@@ -532,6 +576,8 @@ async function run() {
     await page.reload();
     await page.locator('#homeContinue').tap();
     await page.getByRole('button', {name: '進入江湖', exact: true}).tap();
+    assert.equal(await value('openedChests.frostEncounter'), true);
+    assert.equal(await value('questReady('+frostQuest+',questStates.frostRegion)'),true);
     assert.equal(await value('regionalBonus("critDamage")'), 20);
     assert.equal(await value('openedChests.moonEncounter'), true);
     await returnToSlots();

@@ -255,13 +255,21 @@ async function run() {
     if(!await value('combatMenuExpanded'))await tap(1210,57);
     await tap(740,57);
     await chooseQuest('dailyPine',900);
-    assert.ok(await value('worldMapOpen && worldMapQuestId==="dailyPine"'));
-    assert.equal(await value('nextQuestPortal(mapId,questMapDestination(questCatalog.find(q=>q.id===worldMapQuestId)))'),2);
+    assert.ok(await value('worldMapOpen && trackedQuestId==="dailyPine"'));
+    assert.equal(await value('nextQuestPortal(mapId,questMapDestination(questCatalog.find(q=>q.id===trackedQuestId)))'),2);
     await tap(900,408);
     assert.equal(await value('mapId'),3,'quest map does not teleport the character');
     await tap(780,145);
-    assert.ok(await value('questOpen && worldMapQuestId===null'));
+    assert.ok(await value('questOpen && trackedQuestId==="dailyPine"'));
     await tap(965,140);
+    assert.equal(await value('activeQuestRoute().next'),2);
+    await value('p.x=1170; p.y=410');
+    await holdJoystick(190,560,2);
+    assert.equal(await value('activeQuestRoute().next'),4);
+    await tap(834,57);
+    await tap(835,145);
+    assert.equal(await value('trackedQuestId'),null);
+    await tap(950,145);
     await page.evaluate(() => {
       enterHuntingMap(6);
       enemies = [makeHuntingEnemy('raider', p.x + 35, p.y, 10)];
@@ -276,10 +284,23 @@ async function run() {
     });
     await tap(740,57);
     await chooseQuest('pineRegion',900);
-    assert.equal(await value('questMapDestination(questCatalog.find(q=>q.id===worldMapQuestId))'),3);
+    assert.equal(await value('questMapDestination(questCatalog.find(q=>q.id===trackedQuestId))'),3);
     assert.equal(await value('nextQuestPortal(6,3)'),5);
     assert.equal(await value('nextQuestPortal(6,6)'),null);
     assert.equal(await value('Boolean(questStates.pineRegion.claimed)'),false);
+    const routeState = await page.evaluate(() => {
+      const old=trackedQuestId,day=questStates.dailyPine.day;
+      try {
+        trackedQuestId='dailyPine';
+        questStates.dailyPine.day='2000-01-01';
+        return activeQuestRoute();
+      } finally {
+        questStates.dailyPine.day=day;
+        trackedQuestId=old;
+      }
+    });
+    assert.equal(routeState,null,'expired daily route clears');
+
     await tap(950,145);
     await page.evaluate(() => {
       enterVillage();
@@ -305,6 +326,8 @@ async function run() {
     await page.getByRole('button', {name: '進入江湖', exact: true}).tap();
     await page.locator('#game').waitFor({state: 'visible'});
     const save = await value('jianghuGame.snapshot()');
+    assert.equal(await value('trackedQuestId'),null,'route is a session choice');
+
     assert.equal(save.mapId, 3);
     assert.ok(save.questStates.pineRegion.claimed);
     assert.ok(save.questStates.dailyPine.claimed);
@@ -334,6 +357,22 @@ async function run() {
 
     await tap(965, 140);
     assert.equal(await value('questOpen'), false);
+    await page.evaluate(() => {
+      for (const id of ['patrol','supplies','training','cliffRegion','frostRegion'])
+        questStates[id]={progress:0};
+    });
+    await tap(740,57);
+    await tap(925,535);
+    assert.equal(await value('questPage'),1);
+    const visibleRoute=await value('questRows().slice(questPage*3,questPage*3+3).find(questMapDestination).id');
+    await chooseQuest(visibleRoute,900);
+    await tap(780,145);
+    assert.equal(await value('questPage'),1,'return from the map restores the tracker page');
+    await tap(965,140);
+    await page.evaluate(() => {
+      for (const id of ['patrol','supplies','training','cliffRegion','frostRegion'])
+        delete questStates[id];
+    });
     await tap(1210, 57);
     await page.evaluate(() => {
       enterHuntingMap(8);

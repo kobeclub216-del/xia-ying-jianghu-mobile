@@ -10,7 +10,8 @@ const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 const route=process.env.GAME_TEST_ROUTE || 'direct';
 const buySupplies=process.env.GAME_TEST_SUPPLIES === '1';
-const fullPine=process.env.GAME_TEST_POST_PINE === 'full';
+const fullCliff=process.env.GAME_TEST_POST_PINE === 'cliff';
+const fullPine=fullCliff || process.env.GAME_TEST_POST_PINE === 'full';
 const continueToCliff=fullPine || process.env.GAME_TEST_POST_PINE === '1';
 assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must be direct, training or shared');
 (async()=>{
@@ -41,6 +42,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       loot:loot&&!loot.picked?{x:loot.x,y:loot.y}:null,
       potions:potions['金創藥'],elixir:potions['回春丹'],silver,potionCD,portals:worldMaps[mapId].portals,
       activeRoute:activeQuestRoute()?.next, pine:questStates.pineRegion?.progress, cliff:questStates.cliffRegion?.progress,
+      cliffBoss:questStates.cliffRegion?.bossDone, frost:questStates.frostRegion?.progress,
       progress:questStates.firstPineCommission?.progress,
       patrol:questStates.patrol?.progress, training:questStates.training?.progress,
       exp, armor:Object.values(gear).map(baseName),
@@ -228,43 +230,36 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
         await selectQuest(id);
         assert.equal(await page.evaluate(()=>trackedQuestId),id);
         await tap(950,145);
+        await followSteps(maps);
+      };
+      const followSteps=async maps=>{
         for(const next of maps){
           assert.equal((await read()).activeRoute,next);
           await travel(next);
         }
       };
-      await selectQuest('pineRegion');
-      await selectQuest('cliffRegion');
-      const accepted=await read();
-      assert.equal(accepted.pine,0);
-      assert.equal(accepted.cliff,0);
-      await followRoute('pineRegion',[2,4,5,6]);
-      const pineKill=await until(s=>s.pine===1,s=>fight(s));
-      postPine.pineKill=checkpoint(pineKill);
-      if(fullPine){
-        const count=await page.evaluate(()=>questCatalog.find(q=>q.id==='pineRegion').count);
-        assert.equal(count,20);
-        const huntEnd=await until(s=>s.pine>=count,async s=>{
-          const targets=s.enemies.filter(e=>!e.boss);
-          if(targets.length)await fight({...s,enemies:targets});
-          else await approach(s,s.x<640?950:280,s.y<390?500:290);
-        });
-        postPine.pineComplete=checkpoint(huntEnd);
-        console.log(JSON.stringify({job:profile.job,pineComplete:postPine.pineComplete}));
-        for(const next of [5,4,2,3]){
-          assert.equal((await read()).activeRoute,next);
-          await travel(next);
-        }
+      const huntInRegion=async (s,area,step)=>{
+        if(s.mapId===area){await step(s);return;}
+        const portal=s.portals?.find(exit=>exit.to===s.activeRoute);
+        assert.ok(portal,'tracked route returns to the hunting area');
+        await approach(s,portal.x,portal.y);
+      };
+      const huntRegulars=async s=>{
+        const targets=s.enemies.filter(e=>!e.boss);
+        if(targets.length)await fight({...s,enemies:targets});
+        else await approach(s,s.x<640?950:280,s.y<390?500:290);
+      };
+      const claimAndRestock=async (id,back)=>{
+        await followSteps(back);
         await talk();
-        const beforeClaim=await read();
-        await selectQuest('pineRegion');
-        assert.ok(await page.evaluate(()=>questStates.pineRegion.claimed));
+        const before=await read();
+        await selectQuest(id);
+        assert.ok(await page.evaluate(id=>questStates[id].claimed,id));
         const claim=await read();
-        const rewardSilver=await page.evaluate(()=>questRewards.pineRegion.silver);
-        assert.equal(claim.silver,beforeClaim.silver+rewardSilver);
-        await selectQuest('pineRegion');
+        const rewardSilver=await page.evaluate(id=>questRewards[id].silver,id);
+        assert.equal(claim.silver,before.silver+rewardSilver);
+        await selectQuest(id);
         assert.equal((await read()).silver,claim.silver,'repeat claim does not pay again');
-        postPine.pineClaim=checkpoint(claim);
         await tap(950,145);
         await openVillageNPC('merchant');
         assert.ok(await page.evaluate(()=>shopOpen));
@@ -274,19 +269,74 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
           assert.equal(await page.evaluate(()=>shopNotice),'購買成功');
         }
         await tap(965,140);
-        const after=await read();
-        assert.equal(after.silver,claim.silver-50);
-        assert.equal(after.potions,claim.potions+1);
-        assert.equal(after.elixir,claim.elixir+1);
-        postPine.restock=checkpoint(after);
+        const restocked=await read();
+        assert.equal(restocked.silver,claim.silver-50);
+        assert.equal(restocked.potions,claim.potions+1);
+        assert.equal(restocked.elixir,claim.elixir+1);
+        return {claim:checkpoint(claim),restock:checkpoint(restocked)};
+      };
+      await selectQuest('pineRegion');
+      await selectQuest('cliffRegion');
+      if(fullCliff)await selectQuest('frostRegion');
+      const accepted=await read();
+      assert.equal(accepted.pine,0);
+      assert.equal(accepted.cliff,0);
+      await followRoute('pineRegion',[2,4,5,6]);
+      const pineKill=await until(s=>s.pine>=1,s=>huntInRegion(s,6,fight));
+      postPine.pineKill=checkpoint(pineKill);
+      if(fullPine){
+        const count=await page.evaluate(()=>questCatalog.find(q=>q.id==='pineRegion').count);
+        assert.equal(count,20);
+        const huntEnd=await until(s=>s.pine>=count,s=>huntInRegion(s,6,huntRegulars));
+        postPine.pineComplete=checkpoint(huntEnd);
+        console.log(JSON.stringify({job:profile.job,pineComplete:postPine.pineComplete}));
+        const {claim,restock}=await claimAndRestock('pineRegion',[5,4,2,3]);
+        postPine.pineClaim=claim;
+        postPine.restock=restock;
       }
       await tap(740,57);
       await followRoute('cliffRegion',fullPine?[2,4,5,6,7]:[7]);
       postPine.cliffArrival=checkpoint(await read());
       console.log(JSON.stringify({job:profile.job,cliffArrival:postPine.cliffArrival}));
-      const cliffKill=await until(s=>s.cliff===1,s=>fight(s));
+      const cliffKill=await until(s=>s.cliff>=1,s=>huntInRegion(s,7,fight));
       postPine.cliffKill=checkpoint(cliffKill);
       assert.equal(cliffKill.equipped,profile.weapon);
+      if(fullCliff){
+        deadline=Date.now()+300000;
+        const cliffCount=await page.evaluate(()=>questCatalog.find(q=>q.id==='cliffRegion').count);
+        assert.equal(cliffCount,25);
+        postPine.cliff25=checkpoint(await until(s=>s.cliff>=cliffCount,s=>huntInRegion(s,7,huntRegulars)));
+        console.log(JSON.stringify({job:profile.job,cliff25:postPine.cliff25}));
+        const boss=await until(s=>s.cliffBoss,s=>huntInRegion(s,7,state=>fight(state,'cliffBoss')));
+        postPine.cliffBoss=checkpoint(boss);
+        console.log(JSON.stringify({job:profile.job,cliffBoss:postPine.cliffBoss}));
+        const {claim,restock}=await claimAndRestock('cliffRegion',[6,5,4,2,3]);
+        postPine.cliffClaim=claim;
+        postPine.cliffRestock=restock;
+        await tap(740,57);
+        await followRoute('frostRegion',[2,4,5,6,7,8]);
+        postPine.frostArrival=checkpoint(await read());
+        console.log(JSON.stringify({job:profile.job,frostArrival:postPine.frostArrival}));
+        const cache=async id=>{
+          const {x,y}=await page.evaluate(id=>chestCatalog.find(a=>a.id===id),id);
+          await until(s=>Math.hypot(s.x-x,s.y-y)<=75,s=>approach(s,x,y));
+          assert.equal(await page.evaluate(()=>nearbyChest()?.id),id);
+          await tap(640,180);
+        };
+        await cache('frostCache');
+        assert.ok(await page.evaluate(()=>openedChests.frostCache));
+        assert.ok(await page.evaluate(()=>inventory.some(id=>baseName(id)==='寒霧護腕')));
+        const afterCache=await read();
+        await tap(640,180);
+        assert.equal((await read()).silver,afterCache.silver,'cache pays once');
+        await cache('frostEncounter');
+        const scroll=await page.evaluate(()=>({level,opened:!!openedChests.frostEncounter,notice:chestNotice}));
+        if(scroll.level<18){
+          assert.equal(scroll.opened,false);
+          assert.equal(scroll.notice,'需要 Lv.18 才能參悟');
+        }else assert.equal(scroll.opened,true);
+        postPine.frostExploration={...checkpoint(await read()),scroll};
+      }
     }
     console.log(JSON.stringify({job:profile.job,route,finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deaths,deathsBeforePine,reward,supplies,postPine,seconds:Math.round((Date.now()-startedAt)/1000)}));
   }finally{await browser.close()}

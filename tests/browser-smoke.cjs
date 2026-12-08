@@ -312,6 +312,13 @@ async function run() {
     assert.ok(await value('questOpen && questNPC==="traveler"'));
     await chooseQuest('pineRegion');
     await chooseQuest('dailyPine');
+    const npcQuestPage = await value('questPage');
+    await chooseQuest('dailyPine',900);
+    assert.ok(await value('worldMapOpen && activeQuestRoute().destination===6 && mapId===3'));
+    await tap(780,145);
+    assert.ok(await value('questOpen && questNPC==="traveler" && !worldMapOpen'));
+    assert.equal(await value('questPage'), npcQuestPage, 'the NPC list returns to its original page');
+    assert.equal(await value('questStates.dailyPine.progress'), 0, 'opening the route leaves progress unchanged');
     assert.ok(await value('Boolean(questStates.pineRegion)'));
     assert.ok(await value('Boolean(questStates.dailyPine)'));
     await tap(965, 140);

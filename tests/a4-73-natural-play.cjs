@@ -10,6 +10,7 @@ const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 const route=process.env.GAME_TEST_ROUTE || 'direct';
 const buySupplies=process.env.GAME_TEST_SUPPLIES === '1';
+const continueToCliff=process.env.GAME_TEST_POST_PINE === '1';
 assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must be direct, training or shared');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM || undefined});
@@ -38,6 +39,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       enemies:enemies.filter(e=>e.hp>0&&!e.returning).map(({x,y,hp,chargeT,monsterId})=>({x,y,hp,chargeT,monsterId})),
       loot:loot&&!loot.picked?{x:loot.x,y:loot.y}:null,
       potions:potions['金創藥'],silver,potionCD,portals:worldMaps[mapId].portals,
+      activeRoute:activeQuestRoute()?.next, pine:questStates.pineRegion?.progress, cliff:questStates.cliffRegion?.progress,
       progress:questStates.firstPineCommission?.progress,
       patrol:questStates.patrol?.progress, training:questStates.training?.progress,
       exp, armor:Object.values(gear).map(baseName),
@@ -58,7 +60,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       if(Math.abs(dx)<profile.range&&Math.abs(dy)<profile.vertical){await tap(1100,570);return}
       await approach(s,enemy.x,enemy.y);
     };
-    const deadline=Date.now()+(route==='direct'?170000:250000);
+    let deadline=Date.now()+(route==='direct'?170000:250000);
     const until=async (done,step)=>{
       while(Date.now()<deadline){
         const s=await read();
@@ -205,6 +207,46 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
     await tap(1116,57);
     await talk();
     assert.ok(await page.evaluate(()=>questRows().some(quest=>quest.id==='pineRegion')));
-    console.log(JSON.stringify({job:profile.job,route,finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deaths,deathsBeforePine,reward,supplies,seconds:Math.round((Date.now()-startedAt)/1000)}));
+    let postPine;
+    if(continueToCliff){
+      const segmentStart=Date.now(), deathsAtReward=deaths;
+      deadline=segmentStart+120000;
+      const elapsed=()=>Math.round((Date.now()-segmentStart)/1000);
+      const checkpoint=s=>({level:s.level,exp:s.exp,hp:s.hp,deaths:deaths-deathsAtReward,seconds:elapsed()});
+      postPine={reward:checkpoint(await read())};
+      const selectQuest=async id=>{
+        const index=await page.evaluate(id=>questRows().findIndex(q=>q.id===id),id);
+        assert.ok(index>=0,id);
+        const current=await page.evaluate(()=>questPage);
+        const destination=Math.floor(index/3);
+        for(let i=current;i!==destination;i+=Math.sign(destination-current))await tap(destination>current?925:750,535);
+        await tap(910,230+(index%3)*100);
+      };
+      const followRoute=async (id,maps)=>{
+        await selectQuest(id);
+        assert.equal(await page.evaluate(()=>trackedQuestId),id);
+        await tap(950,145);
+        for(const next of maps){
+          assert.equal((await read()).activeRoute,next);
+          await travel(next);
+        }
+      };
+      await selectQuest('pineRegion');
+      await selectQuest('cliffRegion');
+      const accepted=await read();
+      assert.equal(accepted.pine,0);
+      assert.equal(accepted.cliff,0);
+      await followRoute('pineRegion',[2,4,5,6]);
+      const pineKill=await until(s=>s.pine===1,s=>fight(s));
+      postPine.pineKill=checkpoint(pineKill);
+      await tap(740,57);
+      await followRoute('cliffRegion',[7]);
+      postPine.cliffArrival=checkpoint(await read());
+      console.log(JSON.stringify({job:profile.job,cliffArrival:postPine.cliffArrival}));
+      const cliffKill=await until(s=>s.cliff===1,s=>fight(s));
+      postPine.cliffKill=checkpoint(cliffKill);
+      assert.equal(cliffKill.equipped,profile.weapon);
+    }
+    console.log(JSON.stringify({job:profile.job,route,finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deaths,deathsBeforePine,reward,supplies,postPine,seconds:Math.round((Date.now()-startedAt)/1000)}));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

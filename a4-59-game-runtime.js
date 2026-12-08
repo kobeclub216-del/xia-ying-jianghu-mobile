@@ -548,20 +548,24 @@ function questTap(q){
  if(a.id===firstCommissionId&&questStates[a.id]?.claimed){
   if(q.x>=785&&(q.y-195)%100>=49)finishFirstCommission();
   else if(q.x>=785)openFirstCommissionReward();
- }else if(questNPC){
-  questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':a.id===firstCommissionId?'無法接取，請確認存檔':'無法接取';
- }else if(q.x>=785&&questMapDestination(a)){
+ }else if(q.x>=785&&canOpenQuestRoute(a)){
   trackedQuestId=a.id;
-  mapQuestReturnPage=questPage;
+  mapQuestReturn={npc:questNPC,page:questPage};
   questOpen=false;
   worldMapOpen=true;
   resetJoy();
+ }else if(questNPC){
+  questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':a.id===firstCommissionId?'無法接取，請確認存檔':'無法接取';
  }
 }
 function questMapDestination(q){
  const state=questStates[q.id];
  if(!state||state.claimed)return null;
  return questReady(q,state)?3:q.map||null;
+}
+function canOpenQuestRoute(q){
+ const destination=questMapDestination(q);
+ return Boolean(destination&&(!questNPC||destination!==3));
 }
 function questTrackerLocation(q){
  const state=questStates[q.id];
@@ -589,7 +593,8 @@ function drawQuests(){
   const y=195+i*100;
   const first=q.id===firstCommissionId;
   const awaitingGear=first&&questStates[q.id]?.claimed;
-  const tracking=!questNPC&&q.id===trackedQuestId&&questMapDestination(q);
+  const canRoute=canOpenQuestRoute(q);
+  const tracking=q.id===trackedQuestId&&canRoute;
   hudPanel(280,y,720,90,Boolean(tracking));
   // Drawing a panel sets the fill color to its background. Reset it for each text group.
   ctx.fillStyle='#fff8e9';
@@ -613,18 +618,18 @@ function drawQuests(){
    ctx.fillStyle='#fff1d6';
    ctx.font='18px sans-serif';
    const status=questStatus(q);
-   const location=questNPC?'':questTrackerLocation(q);
+   const location=questNPC&&!canRoute?'':questTrackerLocation(q);
    ctx.fillText(status,795,y+(location?40:49),185);
    if(location){
     ctx.fillStyle='#f4ddb0';
     ctx.font='16px sans-serif';
-    ctx.fillText(location+(questMapDestination(q)?' ›':''),795,y+64,185);
+    ctx.fillText(location+(canRoute?' ›':''),795,y+64,185);
    }
   }
  });
  ctx.fillStyle='#fff1d6';
  ctx.font='18px sans-serif';
- const canOpenRoute=!questNPC&&rows.slice(questPage*3,questPage*3+3).some(questMapDestination);
+ const canOpenRoute=rows.slice(questPage*3,questPage*3+3).some(canOpenQuestRoute);
  ctx.fillText(questNotice||(!rows.length?'尚未接取任務':canOpenRoute?'點右欄查看步行路線':'目標達成後等待交付'),280,540,400);
  if(!rows.length&&!questNPC){
   ctx.fillStyle='#f4ddb0';
@@ -750,7 +755,7 @@ function openNPC(n){if(!n)return false;npcDialogue={id:n.id,index:0};resetJoy();
 function advanceNPC(){if(!npcDialogue)return;const n=villageNPCs.find(n=>n.id===npcDialogue.id);if(!n||++npcDialogue.index>=n.lines.length){if(n?.id==='merchant')openShop();else if(n?.id==='mentor')openSect();else if(n?.id==='elder'||n?.id==='traveler')openQuests(n.id);else npcDialogue=null;}resetJoy()}
 function drawVillageNPCs(){if(mapId!==3)return;ctx.save();ctx.textAlign='center';for(const n of villageNPCs){ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(n.x,n.y+26,23,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=n.color;ctx.fillRect(n.x-16,n.y-20,32,45);ctx.fillStyle='#d8b995';ctx.beginPath();ctx.arc(n.x,n.y-31,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff1cf';ctx.font='bold 18px sans-serif';ctx.fillText(n.name,n.x,n.y-66);ctx.font='14px sans-serif';ctx.fillText(n.role,n.x,n.y-48);let marker='';try{marker=npcQuestMarker(n.id)}catch(error){if(!drawVillageNPCs.markerError){drawVillageNPCs.markerError=true;console.error('Village quest marker',error)}}if(marker){ctx.fillStyle='#ffdf76';ctx.fillText(marker,n.x,n.y-88)}}const n=nearbyNPC(mapId,p);if(n){hudPanel(535,540,210,54,true);ctx.fillStyle='#fff1cf';ctx.font='bold 20px sans-serif';ctx.fillText('交談：'+n.name,640,574)}ctx.restore()}
 function drawNPCDialogue(){const n=villageNPCs.find(n=>n.id===npcDialogue?.id);if(!n)return;ctx.save();ctx.fillStyle='#000a';ctx.fillRect(0,0,W,H);hudPanel(240,240,800,280,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 26px sans-serif';ctx.fillText(n.name+'｜'+n.role,275,285);ctx.fillText('關閉 ×',910,285);ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText(n.lines[npcDialogue.index],275,360,730);hudPanel(805,430,195,60,false);ctx.fillStyle='#fff1d6';ctx.textAlign='center';ctx.fillText(npcDialogue.index+1<n.lines.length?'繼續對話':n.id==='merchant'?'開啟商店':n.id==='mentor'?'拜師學藝':'查看任務',902,468);ctx.restore()}
-let worldMapOpen=false,trackedQuestId=null,mapQuestReturnPage=null;
+let worldMapOpen=false,trackedQuestId=null,mapQuestReturn=null;
 const worldMapOrder=[1,3,2,4,5,6,7,8,9];
 const worldMapLevels={1:'Lv.1–5',2:'Lv.4–5',3:'安全區',4:'Lv.6–8',5:'Lv.8–12',6:'Lv.11–13',7:'Lv.14–18',8:'Lv.18–21',9:'Lv.22–25'};
 function worldMapRows(id){return worldMapOrder.map(key=>({key,name:worldMaps[key].name,level:worldMapLevels[key],current:key===id,adjacent:!!worldMaps[id]?.portals?.some(a=>a.to===key)}))}
@@ -785,7 +790,7 @@ function drawWorldMap(route){
  ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
  hudPanel(280,120,720,trainingHint?482:470,true);
  ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);
- ctx.font='bold 20px sans-serif';ctx.fillText('任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);
+ ctx.font='bold 20px sans-serif';ctx.fillText(mapQuestReturn?.npc?'返回委託':'任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);
  if(route){
   ctx.font='bold 16px sans-serif';
   ctx.fillText('取消導引',803,160);
@@ -815,16 +820,16 @@ function drawWorldMap(route){
 function tapWorldMap(point){
  if(point.y<120||point.y>175)return;
  if(point.x>=690&&point.x<=790){
-  const returnPage=mapQuestReturnPage;
+  const previous=mapQuestReturn;
   worldMapOpen=false;
-  mapQuestReturnPage=null;
-  openQuests();
-  if(returnPage!==null){questPage=returnPage;questRows()}
+  mapQuestReturn=null;
+  openQuests(previous?.npc);
+  if(previous){questPage=previous.page;questRows()}
  }else if(point.x>=800&&point.x<880){
   trackedQuestId=null;
  }else if(point.x>=880&&point.x<=1000){
   worldMapOpen=false;
-  mapQuestReturnPage=null;
+  mapQuestReturn=null;
   resetJoy();
  }
 }
@@ -872,7 +877,7 @@ function toggleCombatMenu(point){
     openQuests();
     return true;
   }
-  mapQuestReturnPage=null;
+  mapQuestReturn=null;
   worldMapOpen=menu.id==='map'&&!worldMapOpen;
   martialOpen=menu.id==='martial'&&!martialOpen;
   statsOpen=false;
@@ -2008,7 +2013,7 @@ function resetA459NewCharacter(name,job){
  martialTab=jobProfile().tab;
  inventory=[];gear={};itemQuality={};itemInstances={};nextItemId=1;pendingDiscard=null;equipped=createItem(jobProfile().starter);bagPage=0;
  p.x=310;p.y=390;p.hp=100;p.max=100;p.face=1;p.speed=260;p.attT=0;p.dodgeT=0;
- bagTab='gear';bagSelected=null;bagOpen=false;statsOpen=false;martialOpen=false;combatMenuExpanded=false;worldMapOpen=false;trackedQuestId=mapQuestReturnPage=null;npcDialogue=null;bagNotice='';
+ bagTab='gear';bagSelected=null;bagOpen=false;statsOpen=false;martialOpen=false;combatMenuExpanded=false;worldMapOpen=false;trackedQuestId=mapQuestReturn=null;npcDialogue=null;bagNotice='';
  rapidBurst=null;wolfDash=null;classDodgeMove=null;
  startStage(1);
  fx=[];projectiles=[];resetJoy();
@@ -2044,7 +2049,7 @@ window.jianghuGame = {
    equippedSword,equippedBow,equippedSpear,equippedLight,martialTab,
    mapId,stage,score,enemies,loot,win,gameOver,bossSpawned,bossDefeated}=save);
   secondarySkill=save.secondarySkill===secondaryConfig().key&&isLearnedMartial(save.secondarySkill)?save.secondarySkill:null;secondaryCD=0;
-  sectId=restoreSect(save.sectId,playerJob);sectArt=restoreSectArt(save.sectArt,sectId);sectContribution=restoreContribution(save.sectContribution,sectId);sectTrial=restoreTrial(save.sectTrial,sectId);highTrial=null;sectRedeemed=!!sectId&&save.sectRedeemed===true;sectOpen=false;questStates=restoreQuests(save.questStates);bountyLastDay=typeof save.bountyLastDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(save.bountyLastDay)?save.bountyLastDay:'';bountyReputation=Number.isSafeInteger(save.bountyReputation)?Math.max(0,Math.min(999999,save.bountyReputation)):0;questOpen=false;questNPC=null;silver=safeSilver(save.silver);openedChests=restoreChests(save.openedChests);chestNoticeT=0;potions=restorePotions(save.potions);potionCD=Number.isFinite(save.potionCD)?Math.max(0,Math.min(3,save.potionCD)):0;shopOpen=false;shopPending=null;regionStates=restoreRegions(save.regionStates);groundDrops=validRegionDrops(save.groundDrops);if(isHuntingMap(mapId)&&!enemies.length)enemies=makeHuntingArea(mapId);ensureFieldBoss(mapId,enemies);bagTab='gear';bagSelected=null;bagOpen=statsOpen=martialOpen=false;combatMenuExpanded=false;worldMapOpen=false;trackedQuestId=mapQuestReturnPage=null;npcDialogue=null;bagNotice='';resetJoy();projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;playerHurtT=0;Object.assign(p,save.player);p.attT=p.dodgeT=0;skillCD=sweepCD=invuln=combo=comboT=comboPop=shake=flash=0;restoreInventory(save);enhancement=restoreEnhancement(save.enhancement);forgeOre=Number.isSafeInteger(save.forgeOre)?Math.max(0,Math.min(999,save.forgeOre)):0;pendingDiscard=null;if(loot&&!loot.picked&&validQuality(loot.quality)){loot={...loot,name:namedDrop(loot.name,Math.max(itemData[loot.name]?.tier||0,loot.quality.tier))};loot.quality={...loot.quality,tier:itemData[loot.name]?.tier||0}}bagPage=0;
+  sectId=restoreSect(save.sectId,playerJob);sectArt=restoreSectArt(save.sectArt,sectId);sectContribution=restoreContribution(save.sectContribution,sectId);sectTrial=restoreTrial(save.sectTrial,sectId);highTrial=null;sectRedeemed=!!sectId&&save.sectRedeemed===true;sectOpen=false;questStates=restoreQuests(save.questStates);bountyLastDay=typeof save.bountyLastDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(save.bountyLastDay)?save.bountyLastDay:'';bountyReputation=Number.isSafeInteger(save.bountyReputation)?Math.max(0,Math.min(999999,save.bountyReputation)):0;questOpen=false;questNPC=null;silver=safeSilver(save.silver);openedChests=restoreChests(save.openedChests);chestNoticeT=0;potions=restorePotions(save.potions);potionCD=Number.isFinite(save.potionCD)?Math.max(0,Math.min(3,save.potionCD)):0;shopOpen=false;shopPending=null;regionStates=restoreRegions(save.regionStates);groundDrops=validRegionDrops(save.groundDrops);if(isHuntingMap(mapId)&&!enemies.length)enemies=makeHuntingArea(mapId);ensureFieldBoss(mapId,enemies);bagTab='gear';bagSelected=null;bagOpen=statsOpen=martialOpen=false;combatMenuExpanded=false;worldMapOpen=false;trackedQuestId=mapQuestReturn=null;npcDialogue=null;bagNotice='';resetJoy();projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;playerHurtT=0;Object.assign(p,save.player);p.attT=p.dodgeT=0;skillCD=sweepCD=invuln=combo=comboT=comboPop=shake=flash=0;restoreInventory(save);enhancement=restoreEnhancement(save.enhancement);forgeOre=Number.isSafeInteger(save.forgeOre)?Math.max(0,Math.min(999,save.forgeOre)):0;pendingDiscard=null;if(loot&&!loot.picked&&validQuality(loot.quality)){loot={...loot,name:namedDrop(loot.name,Math.max(itemData[loot.name]?.tier||0,loot.quality.tier))};loot.quality={...loot.quality,tier:itemData[loot.name]?.tier||0}}bagPage=0;
   for(const key of Object.keys(martialGrowth)) {
    const g=martialGrowth[key];Object.assign(g,createGrowth(g.tab,g.tier,g.trial,1));if(save.martialGrowth?.[key])Object.assign(g,save.martialGrowth[key]);
   }

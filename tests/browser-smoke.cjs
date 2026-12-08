@@ -471,7 +471,8 @@ async function run() {
         });
       } finally { ctx.fillText = fillText; }
     });
-    assert.deepEqual(mapClues,['擊敗斷崖狂刀','開啟隱藏寶箱、參悟雪中遺卷（Lv.18）']);
+    assert.equal(mapClues[0],'擊敗斷崖狂刀');
+    assert.match(mapClues[1],/^開啟隱藏寶箱、參悟雪中遺卷（Lv\.18｜差 \d+ EXP）$/);
     await chooseQuest('frostRegion',900);
     assert.ok(await value('worldMapOpen && activeQuestRoute().quest.id==="frostRegion"'));
     const renderedBounties = await page.evaluate(() => {
@@ -527,20 +528,22 @@ async function run() {
     assert.equal(await value('openedChests.frostCache'), true);
     await page.evaluate(() => {
       level = 17;
+      exp = 904;
       questStates.frostRegion={progress:30};
       p.x=520;
       p.y=540;
     });
     const frostQuest = 'questCatalog.find(q=>q.id==="frostRegion")';
-    assert.equal(await value('questRemainingObjectives('+frostQuest+')'),'參悟雪中遺卷（Lv.18）');
+    assert.equal(await value('questRemainingObjectives('+frostQuest+')'),'參悟雪中遺卷（Lv.18｜差 316 EXP）');
+    assert.equal(await value('experienceToLevel(22)'),6096);
     const encounterPrompt = await page.evaluate(() => {
-      let title;
+      const labels=[];
       const fillText = ctx.fillText;
-      ctx.fillText = (message,x,y) => { if(x===640&&y===186)title=message; };
+      ctx.fillText = (message,x,y) => { if(x===640&&y>=155&&y<=205)labels.push(message); };
       try { drawChestAction(); } finally { ctx.fillText = fillText; }
-      return title;
+      return labels;
     });
-    assert.equal(encounterPrompt,'參悟奇遇：雪中遺卷（需 Lv.18）');
+    assert.deepEqual(encounterPrompt,['參悟奇遇：雪中遺卷（需 Lv.18）','還差 316 EXP']);
     const frostSilver = await value('silver');
     await tap(640,180);
     assert.equal(await value('chestNotice'),'需要 Lv.18 才能參悟');
@@ -567,10 +570,14 @@ async function run() {
     const chestSilver = await value('silver');
     await tap(640, 180);
     assert.equal(await value('silver'), chestSilver, 'one-time chest cannot pay twice');
-    await page.evaluate(() => { p.x = 320; p.y = 220; });
+    await page.evaluate(() => { p.x = 320; p.y = 220; level=21; exp=1500; });
+    assert.equal(await value('questRemainingObjectives(questCatalog.find(q=>q.id==="moonRegion"))'),
+      '擊敗玄月戰將、參悟古道石碑（Lv.22｜差 80 EXP）');
     await tap(640, 180);
     assert.equal(await value('Boolean(openedChests.moonEncounter)'), false, 'encounter requires Lv.22');
     await page.evaluate(() => { level = 22; });
+    assert.equal(await value('questRemainingObjectives(questCatalog.find(q=>q.id==="moonRegion"))'),
+      '擊敗玄月戰將、參悟古道石碑');
     await tap(640, 180);
     assert.equal(await value('openedChests.moonEncounter'), true);
     await checkBossLoot('moonBoss', '玄月斬星劍', 5, 0.08);

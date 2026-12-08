@@ -472,6 +472,45 @@ async function run() {
       } finally { ctx.fillText = fillText; }
     });
     assert.deepEqual(mapClues,['擊敗斷崖狂刀','開啟隱藏寶箱、參悟雪中遺卷（Lv.18）']);
+    await chooseQuest('frostRegion',900);
+    assert.ok(await value('worldMapOpen && activeQuestRoute().quest.id==="frostRegion"'));
+    const renderedBounties = await page.evaluate(() => {
+      const labels=[];
+      const fillText=ctx.fillText;
+      ctx.fillText=(message,x,y)=>{
+        if(x===310&&y>=600)labels.push(message);
+      };
+      try {drawWorldMap(activeQuestRoute());} finally {ctx.fillText=fillText;}
+      return labels;
+    });
+    assert.deepEqual(renderedBounties,[
+      '每日・寒霧精英　找秦遠接取｜300 EXP',
+      '每日・寒霧刀尊　找秦遠接取｜400 EXP'
+    ]);
+    const bountyStates = await page.evaluate(() => {
+      const frost=questCatalog.find(q=>q.id==='frostRegion');
+      const day=bountyDay();
+      questStates.dailyEliteFrost={day,progress:2};
+      questStates.dailyBossFrost={day,progress:1};
+      try {
+        const current=relatedDailyHints(frost);
+        questStates.dailyBossFrost.claimed=true;
+        const claimed=relatedDailyHints(frost);
+        questStates.dailyBossFrost.day='2000-01-01';
+        const expired=relatedDailyHints(frost);
+        return {current,claimed,expired};
+      } finally {
+        delete questStates.dailyEliteFrost;
+        delete questStates.dailyBossFrost;
+      }
+    });
+    assert.deepEqual(bountyStates.current,[
+      '每日・寒霧精英　2/5｜300 EXP',
+      '每日・寒霧刀尊　可回報｜400 EXP'
+    ]);
+    assert.deepEqual(bountyStates.claimed,['每日・寒霧精英　2/5｜300 EXP']);
+    assert.match(bountyStates.expired[1],/找秦遠接取/);
+    await tap(780,145);
     await tap(965,140);
     await page.evaluate(() => {
       for (const id of ['patrol','supplies','training','cliffRegion','frostRegion'])

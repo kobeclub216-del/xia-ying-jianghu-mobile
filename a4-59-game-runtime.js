@@ -826,11 +826,25 @@ function questRemainingObjectives(quest){
  }
  return clues.join('、');
 }
+function relatedDailyHints(quest){
+ if(!regionalQuestCatalog.includes(quest))return [];
+ const day=bountyDay();
+ return dailyQuestCatalog.filter(daily=>daily.map===quest.map).flatMap(daily=>{
+  const state=questStates[daily.id];
+  const current=state?.day===day?state:null;
+  if(current?.claimed)return [];
+  const status=!current?'找秦遠接取':questReady(daily,current)?'可回報':questProgressLabel(daily,current);
+  return [daily.title+'　'+status+'｜'+questRewards[daily.id].exp+' EXP'];
+ });
+}
 function drawWorldMap(route){
  const {quest,destination,next}=route||{next:firstCommissionNextMap()};
  const extraHint=destination===3?'':route?questRemainingObjectives(quest):firstCommissionTrainingHint();
+ const dailyHints=route?relatedDailyHints(quest):[];
+ const dailyY=extraHint?614:600;
  ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
- hudPanel(280,120,720,extraHint?482:470,true);
+ const panelBottom=dailyHints.length?dailyY+22*(dailyHints.length-1)+16:extraHint?602:590;
+ hudPanel(280,120,720,panelBottom-120,true);
  ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);
  ctx.font='bold 20px sans-serif';ctx.fillText(mapQuestReturn?.npc?'返回委託':'任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);
  if(route){
@@ -856,6 +870,10 @@ function drawWorldMap(route){
  if(extraHint){
   ctx.fillStyle='#f4ddb0';
   ctx.fillText(extraHint,310,586,660);
+ }
+ if(dailyHints.length){
+  ctx.fillStyle='#c2dece';
+  dailyHints.forEach((hint,i)=>ctx.fillText(hint,310,dailyY+i*22,660));
  }
  ctx.restore();
 }

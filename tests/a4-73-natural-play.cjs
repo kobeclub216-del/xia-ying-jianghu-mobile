@@ -9,6 +9,7 @@ const profiles={
 const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 const route=process.env.GAME_TEST_ROUTE || 'direct';
+const buySupplies=process.env.GAME_TEST_SUPPLIES === '1';
 assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must be direct, training or shared');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM || undefined});
@@ -36,7 +37,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       x:p.x,y:p.y,face:p.face,hp:p.hp,max:p.max,level,mapId,stage,win,gameOver,skillCD,att:p.attT,
       enemies:enemies.filter(e=>e.hp>0&&!e.returning).map(({x,y,hp,chargeT,monsterId})=>({x,y,hp,chargeT,monsterId})),
       loot:loot&&!loot.picked?{x:loot.x,y:loot.y}:null,
-      potions:potions['金創藥'],potionCD,portals:worldMaps[mapId].portals,
+      potions:potions['金創藥'],silver,potionCD,portals:worldMaps[mapId].portals,
       progress:questStates.firstPineCommission?.progress,
       patrol:questStates.patrol?.progress, training:questStates.training?.progress,
       exp, armor:Object.values(gear).map(baseName),
@@ -80,12 +81,15 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       else await approach(s,1210,330);
     });
     await travel(3);
-    const talk=async (id='traveler')=>{
+    const openVillageNPC=async (id)=>{
       const npc=await page.evaluate(id=>villageNPCs.find(n=>n.id===id),id);
       await until(s=>Math.hypot(s.x-npc.x,s.y-npc.y)<85,async s=>approach(s,npc.x,npc.y+30));
       await tap(npc.x,npc.y);
       await tap(910,460);
       await tap(910,460);
+    };
+    const talk=async (id='traveler')=>{
+      await openVillageNPC(id);
       if(id==='mentor')await tap(410,490);
       assert.ok(await page.evaluate(id=>questOpen&&questNPC===id,id),'open '+id+' quests');
     };
@@ -159,6 +163,21 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       for(const to of [2,3])await travel(to);
       for(const step of trainingStages)await collectTraining(step);
     }
+    let supplies;
+    if(buySupplies){
+      const before=await read();
+      assert.ok(before.silver>=15,'the chosen route funds a 金創藥 without extra grinding');
+      await openVillageNPC('merchant');
+      assert.equal(await page.evaluate(()=>shopOpen),true);
+      await tap(650,255);
+      await tap(850,550);
+      assert.equal(await page.evaluate(()=>shopNotice),'購買成功');
+      await tap(965,140);
+      const after=await read();
+      assert.equal(after.silver,before.silver-15);
+      assert.equal(after.potions,before.potions+1);
+      supplies={silverBefore:before.silver,silverAfter:after.silver,potionsBefore:before.potions,potionsAfter:after.potions};
+    }
     for(const map of [2,4,5,6])await travel(map);
     const arrival=await read();
     const arrivalLevel=arrival.level;
@@ -171,7 +190,9 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
         await approach(s,portal.x,portal.y);
       }
     });
-    const clearLevel=(await read()).level;
+    const huntEnd=await read();
+    const clearLevel=huntEnd.level;
+    if(supplies)supplies.potionsAtClear=huntEnd.potions;
     for(const map of [5,4,2,3])await travel(map);
     await talk();
     await tap(910,230);
@@ -184,6 +205,6 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
     await tap(1116,57);
     await talk();
     assert.ok(await page.evaluate(()=>questRows().some(quest=>quest.id==='pineRegion')));
-    console.log(JSON.stringify({job:profile.job,route,finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deaths,deathsBeforePine,reward,seconds:Math.round((Date.now()-startedAt)/1000)}));
+    console.log(JSON.stringify({job:profile.job,route,finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deaths,deathsBeforePine,reward,supplies,seconds:Math.round((Date.now()-startedAt)/1000)}));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

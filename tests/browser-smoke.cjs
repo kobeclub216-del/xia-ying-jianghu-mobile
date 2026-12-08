@@ -346,7 +346,22 @@ async function run() {
       enemies[0].hp = 1;
       enemies[0].down = 10;
     });
+    await tap(740,57);
+    await chooseQuest('pineRegion',900);
+    assert.equal(await value('questRouteHint(activeQuestRoute())'),'赤松除患 0/20');
+    await tap(950,145);
     await tap(1100, 570);
+    assert.equal(await value('questRouteHint(activeQuestRoute())'),'赤松除患 1/20');
+    const hudQuestLabel = await page.evaluate(() => {
+      let label;
+      const fillText = ctx.fillText;
+      ctx.fillText = (message,x,y,maxWidth) => {
+        if(x===403&&y===124)label={message,color:ctx.fillStyle,maxWidth};
+      };
+      try { drawCombatHUD(activeQuestRoute()); } finally { ctx.fillText = fillText; }
+      return label;
+    });
+    assert.deepEqual(hudQuestLabel,{message:'› 赤松除患 1/20',color:'#fff2d6',maxWidth:376});
     assert.equal(await value('questStates.pineRegion.progress'), 1);
     assert.equal(await value('questStates.dailyPine.progress'), 1);
     await page.evaluate(() => {
@@ -356,6 +371,7 @@ async function run() {
     await chooseQuest('pineRegion',900);
     assert.equal(await value('questMapDestination(questCatalog.find(q=>q.id===trackedQuestId))'),3);
     assert.equal(await value('nextQuestPortal(6,3)'),5);
+    assert.equal(await value('questRouteHint(activeQuestRoute())'),'赤松除患｜可回報 › 黑風洞');
     assert.equal(await value('nextQuestPortal(6,6)'),null);
     assert.equal(await value('Boolean(questStates.pineRegion.claimed)'),false);
     const routeState = await page.evaluate(() => {

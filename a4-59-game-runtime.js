@@ -389,7 +389,10 @@ function acceptQuest(id,npc){refreshDailyQuests();const q=questCatalog.find(q=>q
  return true}
 function questReady(q,a){if(q.kind==='reputation'&&a)a.progress=Math.min(q.count,bountyReputation);return !!a&&a.progress>=q.count&&(!q.boss||a.bossDone===true)&&(!q.checks||q.checks.every(id=>openedChests[id]===true))}
 function questEvent(kind,target,region){refreshDailyQuests();for(const q of questCatalog){const a=questStates[q.id];if(!a||a.claimed||q.map!==region)continue;if(q.kind==='regional'&&kind==='kill'){if(q.boss===target)a.bossDone=true;if(Object.prototype.hasOwnProperty.call(monsterCatalog,target)&&monsterCatalog[target].rank!=='Boss')a.progress=Math.min(q.count,a.progress+1)}else if(q.kind===kind&&q.target===target)a.progress=Math.min(q.count,a.progress+1)}}
-function questStatus(q){const a=questStates[q.id];return !a?'接取任務':q.id===firstCommissionId&&a.claimed&&!a.finished?'查看獎勵':a.claimed?'已完成':questReady(q,a)?(questNPC===q.npc?'領取獎勵':'返回交付'):a.progress+'/'+q.count+(q.boss?'｜Boss '+(a.bossDone?'1/1':'0/1'):'')+(q.checks?.length?'｜探索 '+q.checks.filter(id=>openedChests[id]).length+'/'+q.checks.length:'')}
+function questProgressLabel(q,a){
+ return a.progress+'/'+q.count+(q.boss?'｜Boss '+(a.bossDone?'1/1':'0/1'):'')+(q.checks?.length?'｜探索 '+q.checks.filter(id=>openedChests[id]).length+'/'+q.checks.length:'')
+}
+function questStatus(q){const a=questStates[q.id];return !a?'接取任務':q.id===firstCommissionId&&a.claimed&&!a.finished?'查看獎勵':a.claimed?'已完成':questReady(q,a)?(questNPC===q.npc?'領取獎勵':'返回交付'):questProgressLabel(q,a)}
 function claimQuest(id,npc){if(id===firstCommissionId)return claimFirstCommission(npc);refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc),a=questStates[id],reward=questRewards[id];if(!q||!a||!reward||a.claimed||!questReady(q,a))return '尚未達成或已領取';if(reward.item&&!createItem(reward.item))return '背包已滿，請清出空間';a.claimed=true;if(q.daily)bountyReputation=Math.min(999999,bountyReputation+(q.target&&monsterCatalog[q.target]?.rank==='Boss'?20:q.target?10:5));if(id==='training'&&sectId)addContribution(20);addSilver(reward.silver);gainExp(reward.exp);const ore=Math.min(999-forgeOre,reward.ore||0);forgeOre+=ore;return '已領取：'+(reward.item?reward.item+'、':'')+reward.silver+'兩'+(ore?'、強化石 '+ore:'')}
 function npcQuestMarker(id){refreshDailyQuests();const rows=questCatalog.filter(q=>q.npc===id&&(q.id!==firstCommissionId||firstCommissionVisible()));return rows.some(q=>questReady(q,questStates[q.id])&&!questStates[q.id]?.claimed)?'可交付':rows.some(q=>!questStates[q.id])?'有任務':''}
 function firstCommissionVisible(){
@@ -782,7 +785,14 @@ function activeQuestRoute(){
   trackedQuestId=null;
   return null;
  }
- return {quest,destination,next:nextQuestPortal(mapId,destination)};
+ return {quest,destination,next:nextQuestPortal(mapId,destination),progress:questProgressLabel(quest,state)};
+}
+function questRouteHint(route){
+ const {quest,destination,next,progress}=route;
+ if(destination===3){
+  return quest.title+'｜可回報 › '+(next?worldMaps[next].name:questTrackerLocation(quest));
+ }
+ return quest.title+' '+progress+(next?' › '+worldMaps[next].name:'');
 }
 function drawWorldMap(route){
  const {quest,destination,next}=route||{next:firstCommissionNextMap()};
@@ -808,7 +818,7 @@ function drawWorldMap(route){
  });
  ctx.font='16px sans-serif';
  const routeNote=destination
-  ? quest.title+'｜'+questTrackerLocation(quest)+(next?'　› 步行至 '+worldMaps[next].name:'')
+  ? quest.title+'｜'+(destination===3?'可回報':route.progress)+'｜'+questTrackerLocation(quest)+(next?' › '+worldMaps[next].name:'')
   : firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。';
  ctx.fillText(routeNote,310,trainingHint?563:570,640);
  if(trainingHint){
@@ -1947,9 +1957,7 @@ function drawCombatHUD(route){
   ctx.fillText(mapId===1?stageLabel():worldMaps[mapId]?.name||'未知區域',403,50,areaWidth-32);
   ctx.fillStyle='#d7dfcf';ctx.font='16px sans-serif';
   ctx.fillText('敵人 '+enemies.filter(e=>e.hp>0).length+'　·　戰利值 '+score,403,77,areaWidth-32);
-  const commissionHint=route
-   ? route.quest.title+'　› '+(route.next?worldMaps[route.next].name:questTrackerLocation(route.quest))
-   : firstCommissionHint();
+  const commissionHint=route?questRouteHint(route):firstCommissionHint();
   if(commissionHint&&!win&&!gameOver&&!bagOpen&&!statsOpen&&!martialOpen&&!worldMapOpen&&!npcDialogue&&!questOpen&&!shopOpen&&!sectOpen){
     hudPanel(387,100,408,35);
     ctx.fillStyle='#fff2d6';ctx.font='bold 18px sans-serif';

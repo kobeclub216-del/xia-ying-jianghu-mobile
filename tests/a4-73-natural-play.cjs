@@ -10,7 +10,8 @@ const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 const route=process.env.GAME_TEST_ROUTE || 'direct';
 const buySupplies=process.env.GAME_TEST_SUPPLIES === '1';
-const fullCliff=process.env.GAME_TEST_POST_PINE === 'cliff';
+const fullFrost=process.env.GAME_TEST_POST_PINE === 'frost';
+const fullCliff=fullFrost || process.env.GAME_TEST_POST_PINE === 'cliff';
 const fullPine=fullCliff || process.env.GAME_TEST_POST_PINE === 'full';
 const continueToCliff=fullPine || process.env.GAME_TEST_POST_PINE === '1';
 assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must be direct, training or shared');
@@ -43,6 +44,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       potions:potions['金創藥'],elixir:potions['回春丹'],silver,potionCD,portals:worldMaps[mapId].portals,
       activeRoute:activeQuestRoute()?.next, pine:questStates.pineRegion?.progress, cliff:questStates.cliffRegion?.progress,
       cliffBoss:questStates.cliffRegion?.bossDone, frost:questStates.frostRegion?.progress,
+      frostElite:questStates.dailyEliteFrost?.progress, frostBoss:questStates.dailyBossFrost?.progress,
       progress:questStates.firstPineCommission?.progress,
       patrol:questStates.patrol?.progress, training:questStates.training?.progress,
       exp, armor:Object.values(gear).map(baseName),
@@ -249,9 +251,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
         if(targets.length)await fight({...s,enemies:targets});
         else await approach(s,s.x<640?950:280,s.y<390?500:290);
       };
-      const claimAndRestock=async (id,back)=>{
-        await followSteps(back);
-        await talk();
+      const claimVerified=async id=>{
         const before=await read();
         await selectQuest(id);
         assert.ok(await page.evaluate(id=>questStates[id].claimed,id));
@@ -260,6 +260,12 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
         assert.equal(claim.silver,before.silver+rewardSilver);
         await selectQuest(id);
         assert.equal((await read()).silver,claim.silver,'repeat claim does not pay again');
+        return claim;
+      };
+      const claimAndRestock=async (id,back)=>{
+        await followSteps(back);
+        await talk();
+        const claim=await claimVerified(id);
         await tap(950,145);
         await openVillageNPC('merchant');
         assert.ok(await page.evaluate(()=>shopOpen));
@@ -278,6 +284,10 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       await selectQuest('pineRegion');
       await selectQuest('cliffRegion');
       if(fullCliff)await selectQuest('frostRegion');
+      if(fullFrost){
+        await selectQuest('dailyEliteFrost');
+        await selectQuest('dailyBossFrost');
+      }
       const accepted=await read();
       assert.equal(accepted.pine,0);
       assert.equal(accepted.cliff,0);
@@ -314,6 +324,18 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
         postPine.cliffClaim=claim;
         postPine.cliffRestock=restock;
         await tap(740,57);
+        if(fullFrost){
+          deadline=Date.now()+300000;
+          // Observe genuine combat events so kills after the capped 30/30 remain measurable.
+          await page.evaluate(()=>{
+            const original=questEvent;
+            window.frostKills=0;
+            questEvent=(kind,target,area)=>{
+              original(kind,target,area);
+              if(kind==='kill'&&area===8&&monsterCatalog[target]?.rank!=='Boss')window.frostKills++;
+            };
+          });
+        }
         await followRoute('frostRegion',[2,4,5,6,7,8]);
         postPine.frostArrival=checkpoint(await read());
         console.log(JSON.stringify({job:profile.job,frostArrival:postPine.frostArrival}));
@@ -336,6 +358,30 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
           assert.equal(scroll.notice,'需要 Lv.18 才能參悟');
         }else assert.equal(scroll.opened,true);
         postPine.frostExploration={...checkpoint(await read()),scroll};
+        if(fullFrost){
+          postPine.frost30=checkpoint(await until(s=>s.frost>=30,s=>huntInRegion(s,8,huntRegulars)));
+          console.log(JSON.stringify({job:profile.job,frost30:postPine.frost30}));
+          await until(s=>s.frostElite>=5,s=>huntInRegion(s,8,state=>fight(state,'frostArcher')));
+          postPine.frostBoss=checkpoint(await until(s=>s.frostBoss>=1,s=>huntInRegion(s,8,state=>fight(state,'frostBoss'))));
+          const killsBeforeBounties=await page.evaluate(()=>window.frostKills);
+          await tap(740,57);
+          await followRoute('dailyEliteFrost',[7,6,5,4,2,3]);
+          await talk();
+          const beforeBounties=checkpoint(await read());
+          for(const id of ['dailyEliteFrost','dailyBossFrost'])await claimVerified(id);
+          const afterBounties=checkpoint(await read());
+          await tap(950,145);
+          await tap(740,57);
+          await followRoute('frostRegion',[2,4,5,6,7,8]);
+          await until(s=>s.level>=18,s=>huntInRegion(s,8,huntRegulars));
+          if(!scroll.opened)await cache('frostEncounter');
+          assert.ok(await page.evaluate(()=>openedChests.frostEncounter));
+          const totalKills=await page.evaluate(()=>window.frostKills);
+          postPine.frostGate={...checkpoint(await read()),killsBeforeBounties,totalKills,beforeBounties,afterBounties};
+          await followSteps([7,6,5,4,2,3]);
+          await talk();
+          postPine.frostClaim=checkpoint(await claimVerified('frostRegion'));
+        }
       }
     }
     console.log(JSON.stringify({job:profile.job,route,finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deaths,deathsBeforePine,reward,supplies,postPine,seconds:Math.round((Date.now()-startedAt)/1000)}));

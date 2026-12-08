@@ -13,7 +13,7 @@ GitHub Issues 管理需求與狀態。此表提供分級、依賴及執行順序
 | [#11](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/11) | P1 | QA：核心循環回歸與集中實機 | 案例可先準備；候選依 #9、#10，發布依 #4 | 固定候選、回復連結與 QA 證據 | CI、自然狩獵流程、iPhone 橫向 |
 | [#7](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/7) | P1 | 總監：A4-73 初入江湖整合 | #8、#9、#10、#11；發布依 #4 | 同一候選提交通過並保留回復版本 | 檢核 Issue 與 CI |
 | [#10](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/10) | P2 | 美術：任務狀態及地圖指引版面 | 素材盤點可先做；定稿依 #8，接入依 #9 | 四種狀態可辨識且觸控安全區通過 | iPhone 橫向示意與候選驗證 |
-| [#17](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/17) | P1 | 新手成長與三職首趟實測 | #14 已整合至開發分支 | 已交付三職首趟與同趟過渡基線、成長提示及補給複測腳本；已收錄完整赤松除患與直行斷崖的對照，補上場景任務進度。接續斷崖與寒霧探索量測後，檢視 Lv.18 門檻與通往下一區的成長 | 依職業執行觸控流程 |
+| [#17](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/17) | P1 | 新手成長與三職首趟實測 | #14 已整合至開發分支 | 已交付三職首趟與同趟過渡基線、成長提示及補給複測腳本；已收錄完整赤松除患與直行斷崖的對照，補上場景任務進度。收錄斷崖與寒霧探索基線、同區懸賞提示及寒霧 Lv.18 路線；接續比較三職武學配置與玄月古道成長 | 依職業執行觸控流程 |
 | [#16](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/16) | P2 | 狩獵區表格化與內容資料驗證 | #14 已整合至開發分支 | 現有配置一致，新增內容可驗證引用 | 比對出怪資料、Actions 觸控回歸 |
 | [#20](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/20) | P1 | 任務追蹤顯示區域及交付對象 | #14 的任務入口 | 顯示地點與指定 NPC，追蹤頁保留原有交付規則 | Node 與 Chromium 觸控回歸 |
 | [#22](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/issues/22) | P1 | 任務追蹤查看步行路線 | #20 已整合 | 地圖正確標示目的地和下一站 | Chromium 觸控及存檔回歸 |

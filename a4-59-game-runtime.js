@@ -113,10 +113,17 @@ let bagTab='gear',bagSelected=null;
 const bagTabs=[['gear','裝備'],['potion','消耗品'],['material','材料']];
 function bagTabAt(q){if(q.y<185||q.y>218||q.x<425||q.x>=855)return null;return bagTabs[Math.floor((q.x-425)/144)]?.[0]||null}
 function supplyRows(tab){return tab==='potion'?Object.keys(potionCatalog).map(n=>({name:n,count:potions[n],detail:'恢復 '+potionCatalog[n].heal+' 點生命｜共用冷卻 3 秒'})):tab==='material'?[{name:'強化石',count:forgeOre,detail:'用於沈掌櫃的裝備強化，最高 +10'}]:[]}
-function supplyTap(q){const i=Math.floor((q.y-270)/62),a=supplyRows(bagTab)[i];if(q.x<425||q.x>855||q.y<270||!a||(q.y-270)%62>=52)return;bagSelected=a.name;if(bagTab==='potion'&&q.x>=775){bagNotice=usePotion(a.name)?'已使用 '+a.name:potionCD>0?'藥品冷卻中':p.hp>=p.max?'生命值已滿':'無法使用藥品'}else bagNotice=a.detail}
+function supplyTap(q){
+  const i=Math.floor((q.y-270)/62),a=supplyRows(bagTab)[i];
+  if(q.x<425||q.x>855||q.y<270||!a||(q.y-270)%62>=52)return;
+  bagSelected=a.name;
+  if(bagTab==='potion'&&q.x>=775){
+    bagNotice=usePotion(a.name)?'已使用 '+a.name:potionBlockReason(a.name);
+  }else bagNotice=a.detail;
+}
 const forgeOreIcon=new Image();forgeOreIcon.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACUAAAAoCAMAAABO3sPvAAAAkFBMVEUWX9oSnOBbVuEHDSGdafKj3fZe4/YOFism2PMGCyBZovLT3vAhK1cxL5liWqUIDSEjOt0WZ6tDNrAOFFKWqfOUn7VZO8XHgv4Kg7daYnUgTmtqan/Cff8Af39+hZOBWbEAAAAHxez2+/kTOc4JueZKTPkMFTIDhccAADEOFDECBhmR9PnQ9/iIp/cGDSQSG0pRXoLyAAAAMHRSTlP8/Pxf/f39If2h/Pv9+/zT/fr7Cf37/f37/f4E/QL5/QD9/P39/P39BS76/f39+/7EeaAJAAACc0lEQVR42o3U6ZaiMBAF4CwkEGQRUUe7ZwHEsIjh/d9ubhK0tbeZ+uM5+p2bSoFFqv8p8tmXfTWEqH+oKsy11qr/SvV99co5H7OtOIzq66xSGXPcrRpBX0Ze9Z+pkHOlQVC0o0k+VOV7hX6VeTnurGlEV9CDVmH/rPpKjckxczlNM9GiO7TF7cy3rCE/gkyTQ6I7HLoWZ/KnrL7i42oSi5lkUdC2pfHsz7xnhSpZCSktulwm9N7WUIUfB7nfTu9ELOXUCCDR0dqpGPfsH9R4XF2vUsJcRCOBvCqMDu9qyPVKxNfYoss0wVgEFWemvCue7BB19aiRPgmKsWzE8yTLY0HrW6cE+o9qMGrVngWJGRYVah/lJyFqq1raImof/BkXNSAKSVvh5y5rzyK2Z+xH5hUGqn+7KDvQiLYycsyh4KaqV5U3SMLoY0yTglkXoan9g1ImWwkhJCUoyyKwSAYMUTcVcrPDrCjpOuJZW0spL9sgALoprrNtbH+myOpQFKddZGwJUJAar5jLoC31qK0jGZOTUz+DTTI+KIoI6lEt6el0IsyhVN+ymItyyn5EFp0Qtg02mxTvq+0eiiEqwu1t4A2t1wGSNolx7wT3ilA38ge0ZizdpCZ3KlQ6s4rQ6A2t14ScrZotslP9BeZu6SZOb+YMtVn+Hnb2g9FORZi4Q85Ylc6qWv4deNoz9WHSo/N5UTOiyrvShQ+jazuoheBAo+57osT7NTtVkwWx8zmdUc8bINSFPbMlHpF01nrEhgqfNtOQuzB0RUiKFCv4x40ZauPjUmPGRfR9/17xQekEnWg+DMtS/HT7DtxV+e2OLt8W2cf6C2DGix6yI310AAAAAElFTkSuQmCC';
 function drawOreIcon(x,y,size){if(forgeOreIcon.complete&&forgeOreIcon.naturalWidth){ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(forgeOreIcon,x,y,size*37/40,size);ctx.restore();return true}return false}
-function drawSupplyRows(){for(const [i,a] of supplyRows(bagTab).entries()){const y=270+i*62;hudPanel(425,y,430,52,bagSelected===a.name);ctx.fillStyle='#f4ddb0';ctx.font='bold 20px sans-serif';const left=a.name==='強化石'&&drawOreIcon(435,y+6,40)?485:445;ctx.fillText(a.name+' ×'+a.count,left,y+22);ctx.font='15px sans-serif';ctx.fillText(a.detail,left,y+43,Math.min(320,850-left));if(bagTab==='potion'){hudPanel(775,y+5,75,42,false);ctx.fillText('使用',795,y+31)}}}
+function drawSupplyRows(){for(const [i,a] of supplyRows(bagTab).entries()){const y=270+i*62;hudPanel(425,y,430,52,bagSelected===a.name);ctx.fillStyle='#f4ddb0';ctx.font='bold 20px sans-serif';const left=a.name==='強化石'&&drawOreIcon(435,y+6,40)?485:445;ctx.fillText(a.name+' ×'+a.count,left,y+22);ctx.font='15px sans-serif';ctx.fillText(a.detail,left,y+43,Math.min(320,850-left));if(bagTab==='potion'){hudPanel(775,y+5,75,42,false);ctx.fillStyle=potionBlockReason(a.name)?'#d0c3a4':'#fff1cf';ctx.fillText('使用',795,y+31)}}}
 function enhancedName(id){return (baseName(id)||'無')+(enhanceLevel(id)?' +'+enhanceLevel(id):'')}
 function compareGear(id){const d=itemDef(id);if(!inventory.includes(id)||!d)return null;const current=d.slot?gear[d.slot]:equipped;const active=current===id,compatible=!!d.slot||canEquipWeapon(id),before=blackWindCount(),next=active&&d.slot?null:id,after=compatible?blackWindCount(d.slot?equipped:next,d.slot?{...gear,[d.slot]:next}:gear):before;return {current,compatible,active,atk:compatible?itemStat(next,'atk')-itemStat(current,'atk')+blackWindBonus(after,'atk')-blackWindBonus(before,'atk')+regionalBonus('atk',d.slot?equipped:next,d.slot?{...gear,[d.slot]:next}:gear)-regionalBonus('atk'):0,def:compatible?itemStat(next,'def')-itemStat(current,'def')+blackWindBonus(after,'def')-blackWindBonus(before,'def')+regionalBonus('def',d.slot?equipped:next,d.slot?{...gear,[d.slot]:next}:gear)-regionalBonus('def'):0,before,after}}
 function signedStat(n){return (n>0?'+':'')+n}
@@ -642,10 +649,39 @@ const potionCatalog=Object.freeze({'金創藥':{heal:30,price:15},'回春丹':{h
 let potions={'金創藥':3,'回春丹':0},potionCD=0;
 function restorePotions(raw){return Object.fromEntries(Object.keys(potionCatalog).map(n=>[n,Number.isSafeInteger(raw?.[n])&&raw[n]>=0?Math.min(99,raw[n]):0]))}
 function buyPotion(name){if(!Object.hasOwn(potionCatalog,name))return '商品不存在';const a=potionCatalog[name];if(potions[name]>=99)return '已達攜帶上限';if(silver<a.price)return '銀兩不足';silver-=a.price;potions[name]++;return '購買成功'}
-function usePotion(name){if(!Object.hasOwn(potionCatalog,name)||gameOver||win||p.hp<=0||p.hp>=p.max||potionCD>0||!potions[name])return false;const heal=Math.min(p.max-p.hp,potionCatalog[name].heal);potions[name]--;p.hp+=heal;potionCD=3;fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'恢復生命 +'+heal});return true}
+function potionBlockReason(name){
+  if(!Object.hasOwn(potionCatalog,name)||gameOver||win||p.hp<=0)return '目前無法使用';
+  if(!potions[name])return '藥品已用完';
+  if(p.hp>=p.max)return '生命值已滿';
+  if(potionCD>0)return '冷卻 '+potionCD.toFixed(1)+' 秒';
+  return '';
+}
+function usePotion(name){
+  if(potionBlockReason(name))return false;
+  const heal=Math.min(p.max-p.hp,potionCatalog[name].heal);
+  potions[name]--;
+  p.hp+=heal;
+  potionCD=3;
+  fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'恢復生命 +'+heal});
+  return true;
+}
 function potionQuickTap(q){if(q.y<105||q.y>155)return false;const names=Object.keys(potionCatalog),i=q.x>=1030&&q.x<=1140?0:q.x>1140&&q.x<=1250?1:-1;if(i<0)return false;usePotion(names[i]);return true}
-function drawPotionQuick(){if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||npcDialogue||shopOpen||questOpen||sectOpen)return;ctx.save();ctx.textAlign='center';ctx.font='bold 16px sans-serif';Object.keys(potionCatalog).forEach((n,i)=>{const x=1030+i*110;hudPanel(x,105,108,50,false);ctx.fillStyle=potions[n]&&potionCD<=0?'#f4ddb0':'#aaa';ctx.fillText(n+' ×'+potions[n],x+54,125);ctx.font='14px sans-serif';ctx.fillText(potionCD>0?potionCD.toFixed(1)+'秒':'回血 '+potionCatalog[n].heal,x+54,145);ctx.font='bold 16px sans-serif'});ctx.restore()}
-function shopStock(){return [...Object.keys(itemData).filter(n=>itemData[n].tier===0&&(itemData[n].slot||itemData[n].type===jobProfile().type)),...Object.keys(potionCatalog)]}
+function drawPotionQuick(){
+  if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||npcDialogue||shopOpen||questOpen||sectOpen)return;
+  ctx.save();
+  ctx.textAlign='center';
+  Object.keys(potionCatalog).forEach((n,i)=>{
+    const x=1030+i*110,reason=potionBlockReason(n);
+    hudPanel(x,105,108,50,false);
+    ctx.fillStyle=reason?'#d0c3a4':'#fff1cf';
+    ctx.font='bold 16px sans-serif';
+    ctx.fillText(n+' ×'+potions[n],x+54,125,100);
+    ctx.font='14px sans-serif';
+    ctx.fillText(reason||'回血 '+potionCatalog[n].heal,x+54,145,100);
+  });
+  ctx.restore();
+}
+function shopStock(){return [...Object.keys(potionCatalog),...Object.keys(itemData).filter(n=>itemData[n].tier===0&&(itemData[n].slot||itemData[n].type===jobProfile().type))]}
 function shopSellPrice(id){return Math.floor(shopPrice(baseName(id))/4)+qualityOf(id).atk+qualityOf(id).def}
 function canSell(id){return inventory.includes(id)&&!!itemDef(id)&&id!==equipped&&!Object.values(gear).includes(id)}
 function buyShop(name){if(Object.hasOwn(potionCatalog,name))return buyPotion(name);const cost=shopPrice(name);if(!shopStock().includes(name)||!cost)return '商品不存在';if(silver<cost)return '銀兩不足';if(!createItem(name))return '背包已滿';silver-=cost;return '購買成功'}
@@ -658,7 +694,56 @@ function shopRows(){if(shopMode==='salvage')return inventory.filter(id=>canSell(
 function closeShop(){shopOpen=false;shopPending=null;resetJoy()}
 function openShop(){npcDialogue=null;shopOpen=true;shopMode='buy';shopPage=0;shopPending=null;shopNotice='';resetJoy()}
 function shopTap(q){if(q.x>=920&&q.x<=1030&&q.y>=110&&q.y<=165){closeShop();return}if(q.y>=175&&q.y<=220){const modes=['buy','sell','forge','salvage','reforge'];const i=Math.floor((q.x-280)/145);if(i>=0&&i<5)shopMode=modes[i];shopPage=0;shopPending=null;return}if(shopPending){if(q.y>=530&&q.y<=580){if(q.x>=570&&q.x<=710){shopPending=null;return}if(q.x>=760&&q.x<=950)shopNotice=shopMode==='salvage'?salvageItem(shopPending):shopMode==='reforge'?reforgeItem(shopPending):shopMode==='forge'?enhanceItem(shopPending):shopMode==='buy'?buyShop(shopPending):sellShop(shopPending);shopPending=null;shopPage=Math.min(shopPage,Math.max(0,Math.ceil(shopRows().length/4)-1))}return}if(q.y>=530&&q.y<=580){if(q.x>=280&&q.x<=400)shopPage=Math.max(0,shopPage-1);if(q.x>=410&&q.x<=530)shopPage=Math.min(Math.max(0,Math.ceil(shopRows().length/4)-1),shopPage+1);return}const i=Math.floor((q.y-235)/66);if(i>=0&&i<4&&q.x>=280&&q.x<=1000)shopPending=shopRows()[shopPage*4+i]||null}
-function drawShop(){ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);hudPanel(250,105,780,490,true);ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 24px sans-serif';ctx.fillText('沈掌櫃｜銀兩 '+silver+'｜強化石 '+forgeOre,280,145);ctx.fillText('關閉 ×',920,145);for(const [x,mode,label] of [[280,'buy','購買'],[425,'sell','出售'],[570,'forge','強化'],[715,'salvage','分解'],[860,'reforge','重鑄']]){hudPanel(x,175,140,45,shopMode===mode);ctx.fillText(label,x+40,205)}shopRows().slice(shopPage*4,shopPage*4+4).forEach((id,i)=>{const y=235+i*66;hudPanel(280,y,720,58,shopPending===id);ctx.font='20px sans-serif';ctx.fillText(baseName(id)+(enhanceLevel(id)?' +'+enhanceLevel(id):''),300,y+35);ctx.fillText(shopMode==='salvage'?'獲得 '+salvageYield(id)+' 石':shopMode==='reforge'?reforgeCost(id).ore+'石 / '+reforgeCost(id).silver+'兩':shopMode==='forge'?(enhanceLevel(id)>=10?'已滿級':forgeCost(id).ore+'石 / '+forgeCost(id).silver+'兩 / '+enhanceChance(id)+'%'):(shopMode==='buy'?shopPrice(id):shopSellPrice(id))+' 兩',780,y+35,210)});ctx.font='18px sans-serif';ctx.fillText(shopPending?(shopMode==='salvage'?'永久分解：':shopMode==='reforge'?'替換詞條（'+specialText(shopPending)+'）：':shopMode==='forge'?'安定 +'+enhanceSafe(shopPending)+'｜成功 '+enhanceChance(shopPending)+'%｜'+(enhanceChance(shopPending)<100?'失敗永久損毀：':'安全強化：'):'確認交易：')+baseName(shopPending):shopNotice,280,520);if(shopPending){ctx.fillText('取消',600,560);ctx.fillText(shopMode==='salvage'?'確認分解':shopMode==='reforge'?'確認重鑄':'確認交易',800,560)}else{ctx.fillText('上一頁',290,560);ctx.fillText('下一頁',420,560);ctx.fillText((shopPage+1)+' / '+Math.max(1,Math.ceil(shopRows().length/4)),560,560)}ctx.restore()}
+function drawShop(){
+  ctx.save();
+  ctx.fillStyle='#000b';
+  ctx.fillRect(0,0,W,H);
+  hudPanel(250,105,780,490,true);
+  ctx.textAlign='left';
+  ctx.fillStyle='#f4ddb0';
+  ctx.font='bold 24px sans-serif';
+  ctx.fillText('沈掌櫃｜銀兩 '+silver+'｜強化石 '+forgeOre,280,145);
+  ctx.fillText('關閉 ×',920,145);
+  for(const [x,mode,label] of [[280,'buy','購買'],[425,'sell','出售'],[570,'forge','強化'],[715,'salvage','分解'],[860,'reforge','重鑄']]){
+    hudPanel(x,175,140,45,shopMode===mode);
+    ctx.fillStyle='#fff1cf';
+    ctx.fillText(label,x+40,205);
+  }
+  const rows=shopRows();
+  rows.slice(shopPage*4,shopPage*4+4).forEach((id,i)=>{
+    const y=235+i*66;
+    const potion=shopMode==='buy'&&Object.hasOwn(potionCatalog,id)?potionCatalog[id]:null;
+    hudPanel(280,y,720,58,shopPending===id);
+    ctx.fillStyle='#fff1cf';
+    ctx.font='20px sans-serif';
+    ctx.fillText(enhancedName(id),300,y+35,230);
+    if(potion){
+      ctx.fillText('回血 '+potion.heal+'｜持有 '+potions[id],540,y+35,230);
+    }
+    const terms=shopMode==='salvage'?'獲得 '+salvageYield(id)+' 石'
+      :shopMode==='reforge'?reforgeCost(id).ore+'石 / '+reforgeCost(id).silver+'兩'
+      :shopMode==='forge'?(enhanceLevel(id)>=10?'已滿級':forgeCost(id).ore+'石 / '+forgeCost(id).silver+'兩 / '+enhanceChance(id)+'%')
+      :(shopMode==='buy'?shopPrice(id):shopSellPrice(id))+' 兩';
+    ctx.fillText(terms,780,y+35,210);
+  });
+  ctx.font='18px sans-serif';
+  if(shopPending){
+    const action=shopMode==='salvage'?'永久分解：'
+      :shopMode==='reforge'?'替換詞條（'+specialText(shopPending)+'）：'
+      :shopMode==='forge'?'安定 +'+enhanceSafe(shopPending)+'｜成功 '+enhanceChance(shopPending)+'%｜'+(enhanceChance(shopPending)<100?'失敗永久損毀：':'安全強化：')
+      :'確認交易：';
+    const price=shopMode==='buy'?'｜'+shopPrice(shopPending)+' 兩':'';
+    ctx.fillText(action+baseName(shopPending)+price,280,520,720);
+    ctx.fillText('取消',600,560);
+    ctx.fillText(shopMode==='salvage'?'確認分解':shopMode==='reforge'?'確認重鑄':'確認交易',800,560);
+  }else{
+    ctx.fillText(shopNotice,280,520);
+    ctx.fillText('上一頁',290,560);
+    ctx.fillText('下一頁',420,560);
+    ctx.fillText((shopPage+1)+' / '+Math.max(1,Math.ceil(rows.length/4)),560,560);
+  }
+  ctx.restore();
+}
 function nearbyNPC(id,player){if(id!==3)return null;return villageNPCs.filter(n=>Math.hypot(n.x-player.x,n.y-player.y)<=110).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0]||null}
 function npcAt(id,player,q){if(id!==3)return null;return villageNPCs.find(n=>Math.abs(q.x-n.x)<=42&&q.y>=n.y-85&&q.y<=n.y+35&&Math.hypot(n.x-player.x,n.y-player.y)<=110)||null}
 function openNPC(n){if(!n)return false;npcDialogue={id:n.id,index:0};resetJoy();return true}

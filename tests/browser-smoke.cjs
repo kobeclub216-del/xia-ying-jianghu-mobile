@@ -232,6 +232,69 @@ async function run() {
     // Exercise the actual portal, NPC dialogue and quest list through touch.
     await value('enterHuntingMap(2); p.x=100; p.y=410; enemies=[]');
     await holdJoystick(150, 560, 3);
+    // Start with a controlled wallet and use the same shop controls as players.
+    const supplyState = () => value('({silver, potions: {...potions}, hp: p.hp})');
+    await value('p.x=620; p.y=385; silver=50; potions={"金創藥":0,"回春丹":0}');
+    await tap(620, 385);
+    await tap(910, 460);
+    await tap(910, 460);
+    assert.equal(await value('shopOpen'), true);
+    const shopLabels = await page.evaluate(() => {
+      const labels = {};
+      const fillText = ctx.fillText;
+      ctx.fillText = (label) => { labels[label] = ctx.fillStyle; };
+      try { drawShop(); } finally { ctx.fillText = fillText; }
+      return labels;
+    });
+    for (const label of ['購買', '金創藥', '回春丹', '回血 30｜持有 0', '回血 75｜持有 0', '15 兩', '35 兩']) {
+      assert.equal(shopLabels[label], '#fff1cf', label + ' uses visible text on the shop cards');
+    }
+
+    const beforePurchase = await supplyState();
+    await tap(650, 255);
+    await tap(650, 550);
+    assert.deepEqual(await supplyState(), beforePurchase, 'cancel does not purchase the potion');
+    await tap(650, 255);
+    await tap(850, 550);
+    await tap(650, 320);
+    await tap(850, 550);
+    assert.equal(await value('shopNotice'), '購買成功');
+    assert.deepEqual(await supplyState(), {silver: 0, potions: {'金創藥': 1, '回春丹': 1}, hp: beforePurchase.hp});
+    await tap(650, 320);
+    await tap(850, 550);
+    assert.equal(await value('shopNotice'), '銀兩不足');
+    const bought = await supplyState();
+    assert.equal(bought.potions['回春丹'], 1);
+    assert.equal(bought.silver, 0);
+    await tap(965, 140);
+
+    await value('p.hp = p.max');
+    await tap(1080, 125);
+    assert.equal(await value('potionBlockReason("金創藥")'), '生命值已滿');
+    assert.equal(await value('potions["金創藥"]'), 1);
+    const hurtHP = await value('p.hp = p.max - 50');
+    await tap(1080, 125);
+    assert.equal(await value('p.hp'), hurtHP + 30);
+    assert.equal(await value('potions["金創藥"]'), 0);
+    await tap(1190, 125);
+    assert.match(await value('potionBlockReason("回春丹")'), /^冷卻 /);
+    assert.equal(await value('potions["回春丹"]'), 1, 'both medicines share the same cooldown');
+
+    if (!await value('combatMenuExpanded')) await tap(1210, 57);
+    await tap(1116, 57);
+    await tap(640, 200);
+    assert.equal(await value('bagTab'), 'potion');
+    await tap(800, 292);
+    assert.equal(await value('bagNotice'), '藥品已用完');
+    await page.waitForFunction(() => potionCD === 0, null, {timeout: 6500});
+    await tap(800, 354);
+    assert.equal(await value('bagNotice'), '已使用 回春丹');
+    assert.ok(await value('p.hp === p.max && potions["回春丹"] === 0'));
+    await tap(1116, 57);
+    assert.equal(await value('bagOpen'), false);
+    const remainingSupplies = await value('({...potions})');
+    console.log('village supplies: shop text, cancel, purchase, insufficient funds, quick heal, shared cooldown and bag heal passed');
+
     await value('p.x=900; p.y=385');
     await tap(900, 385);
     await tap(910, 460);
@@ -329,6 +392,9 @@ async function run() {
     assert.equal(await value('trackedQuestId'),null,'route is a session choice');
 
     assert.equal(save.mapId, 3);
+    assert.equal(save.silver, silver, 'wallet survives reloading the active character');
+    assert.deepEqual(save.potions, remainingSupplies, 'potion consumption survives reloading');
+
     assert.ok(save.questStates.pineRegion.claimed);
     assert.ok(save.questStates.dailyPine.claimed);
     assert.equal(save.bountyReputation, 5);

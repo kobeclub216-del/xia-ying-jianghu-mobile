@@ -580,6 +580,18 @@ async function run() {
     assert.equal(await value('questReady('+frostQuest+',questStates.frostRegion)'),true);
     assert.equal(await value('regionalBonus("critDamage")'), 20);
     assert.equal(await value('openedChests.moonEncounter'), true);
+    await value('enterVillage(); p.x=1050; p.y=300');
+    await tap(1050,250);
+    await tap(910,460);
+    await tap(910,460);
+    const beforeFrostClaim = await value('silver');
+    const frostReward = await value('questRewards.frostRegion.silver');
+    await chooseQuest('frostRegion',900);
+    assert.ok(await value('questStates.frostRegion.claimed && !worldMapOpen'));
+    assert.equal(await value('silver'),beforeFrostClaim+frostReward);
+    await chooseQuest('frostRegion',900);
+    assert.equal(await value('silver'),beforeFrostClaim+frostReward);
+    await tap(965,140);
     await returnToSlots();
     await page.getByRole('button', {name: '建立角色', exact: true}).first().tap();
     await page.locator('#nameInput').fill('獨立存檔');
@@ -590,6 +602,8 @@ async function run() {
     assert.equal(await value('regionalBonus("critDamage")'), 0);
     await returnToSlots();
     await page.getByRole('article').filter({hasText: '回歸劍俠'}).getByRole('button', {name: '進入江湖', exact: true}).tap();
+    assert.ok(await value('questStates.frostRegion.claimed && openedChests.frostEncounter'));
+    assert.equal(await value('silver'),beforeFrostClaim+frostReward);
     const originalDay = await value('bountyLastDay');
     await page.clock.setFixedTime(new Date(Date.parse(originalDay + 'T16:00:01Z')));
     await tap(1210, 57);

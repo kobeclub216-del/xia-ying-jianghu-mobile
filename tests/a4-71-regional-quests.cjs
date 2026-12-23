@@ -126,4 +126,28 @@ for(const [id,parent,first,second] of [
  check(id+' single reward after restore', 'silver===questRewards['+key+'].silver');
 }
 
+const forge=vm.createContext({});
+vm.runInContext(['enhanceLevel','forgeCost','enhanceSafe','enhanceChance','enhanceItem'].map(line).join('\n')+`
+let inventory=['weapon','armor'],enhancement={},forgeOre=50,silver=1000,destroyed=null;
+const itemDef=id=>id==='weapon'?{type:'劍'}:id==='armor'?{slot:'身體'}:null;
+const enhancedName=id=>id;
+function destroyEnhanced(id){destroyed=id;inventory=inventory.filter(item=>item!==id);delete enhancement[id]}
+`,forge);
+for(const [id,safe,firstRisk,lastChance] of [['weapon',6,60,15],['armor',4,60,10]]){
+ const item=JSON.stringify(id),evaluate=expression=>vm.runInContext(expression,forge);
+ evaluate('inventory=["weapon","armor"];enhancement={};forgeOre=50;silver=1000;destroyed=null');
+ assert.equal(evaluate('enhanceSafe('+item+')'),safe);
+ evaluate('enhancement['+item+']='+ (safe-1));
+ assert.equal(evaluate('enhanceItem('+item+',()=>.999)'), '強化成功 +'+safe);
+ assert.equal(evaluate('silver'),1000-30*safe);
+ assert.equal(evaluate('forgeOre'),50-safe);
+ assert.equal(evaluate('enhanceChance('+item+')'),firstRisk);
+ assert.equal(evaluate('enhanceItem('+item+',()=>.6)'), '強化失敗！'+id+' 已永久損毀');
+ assert.equal(evaluate('destroyed'),id);
+ evaluate('inventory=["weapon","armor"];enhancement['+item+']=9');
+ assert.equal(evaluate('enhanceChance('+item+')'),lastChance);
+ assert.match(evaluate('enhanceItem('+item+',()=>0)'),/成功 \+10/);
+ assert.equal(evaluate('enhanceItem('+item+',()=>0)'), '已達強化上限');
+ passed+=10;
+}
 console.log(passed+' checks passed');

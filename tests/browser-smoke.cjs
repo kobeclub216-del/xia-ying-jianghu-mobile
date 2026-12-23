@@ -268,6 +268,43 @@ async function run() {
     const bought = await supplyState();
     assert.equal(bought.potions['回春丹'], 1);
     assert.equal(bought.silver, 0);
+    await value('silver=100; forgeOre=10; enhancement[equipped]=6;');
+    const forgeSnapshot = () => value('JSON.parse(JSON.stringify(jianghuGame.snapshot()))');
+    // A rejected save must not destroy the currently equipped weapon.
+    const beforeForge = await forgeSnapshot();
+    await value('silver=1000; window.originalForgeRandom=Math.random; Math.random=()=>0.99');
+    await tap(620,205);
+    const forgeSlot=await value('shopRows().indexOf(equipped)');
+    assert.ok(forgeSlot>=0);
+    for(let page=0;page<Math.floor(forgeSlot/4);page++)await tap(460,550);
+    const forgeY=255+66*(forgeSlot%4);
+    await tap(650,forgeY);
+    await page.evaluate(()=>{
+      window.originalForgeWrite=Storage.prototype.setItem;
+      Storage.prototype.setItem=()=>{throw new Error('forge write denied')};
+    });
+    try {
+      await tap(850,550);
+      assert.equal(await value('shopNotice'),'存檔失敗，交易已撤回');
+      const after=await forgeSnapshot();
+      for(const key of ['inventory','equipped','enhancement','itemInstances','itemQuality','nextItemId','forgeOre']){
+        assert.deepEqual(after[key],beforeForge[key],key);
+      }
+      assert.equal(after.silver,1000);
+    } finally {
+      await page.evaluate(()=>{
+        Storage.prototype.setItem=window.originalForgeWrite;
+        Math.random=window.originalForgeRandom;
+      });
+    }
+    await value('delete enhancement[equipped]');
+    await tap(650,forgeY);
+    await tap(850,550);
+    assert.equal(await value('shopNotice'),'強化成功 +1');
+    assert.equal(await value('enhancement[equipped]'),1);
+    assert.equal(await value('silver'),970);
+    assert.equal(await value('forgeOre'),9);
+    await value('delete enhancement[equipped];silver=0;forgeOre=0');
     await tap(965, 140);
 
     await value('p.hp = p.max');
@@ -920,7 +957,10 @@ async function run() {
         await value('discardItem(questStates.firstPineCommission.rewardId)');
         await tap(910, 228);
         assert.match(await value('questNotice'), /獎勵已不在背包/);
-        await tap(910, 266);
+        await reloadCharacter(name);
+        assert.notEqual(await value('createItem("青木長弓")'),reward,'an issued reward ID cannot be reused after reload');
+        await talkToTraveler();
+        await tap(910,266);
       } else {
         await tap(910, 228);
         assert.equal(await value('bagSelected'), reward);
@@ -964,6 +1004,37 @@ async function run() {
       await reloadCharacter(name);
       assert.equal(await proficiency(),afterHit);
       assert.ok(await page.evaluate(key=>isLearnedMartial(key),martial.key));
+      await page.evaluate(key=>{
+        const growth=martialGrowth[key];
+        growth.level=5;
+        growth.proficiency=proficiencyGoal(growth);
+        martialPoints=1;
+      },martial.key);
+      await tap(1210,57);
+      await tap(1022,57);
+      if(job==='劍俠'){
+        await page.evaluate(()=>{
+          window.originalBreakthroughWrite=Storage.prototype.setItem;
+          Storage.prototype.setItem=()=>{throw new Error('breakthrough write denied')};
+        });
+        try {
+          const before=await proficiency();
+          await tap(770,martial.row);
+          assert.equal(await value('martialNotice'),'存檔失敗，突破已撤回');
+          assert.equal(await value('martialPoints'),1);
+          assert.equal(await proficiency(),before);
+        } finally {
+          await page.evaluate(()=>{Storage.prototype.setItem=window.originalBreakthroughWrite});
+        }
+      }
+      await tap(770,martial.row);
+      assert.equal(await value('martialNotice'),'突破成功，武學升至 Lv.6');
+      await reloadCharacter(name);
+      const growth=await page.evaluate(key=>martialGrowth[key],martial.key);
+      assert.equal(growth.level,6);
+      assert.equal(growth.breakthrough,true);
+      assert.equal(growth.proficiency,0);
+      assert.equal(await value('martialPoints'),0);
       await returnToSlots();
       if (job === '劍俠') {
         const remove = page.getByRole('article').filter({hasText: name}).getByRole('button', {name:'刪除角色'});

@@ -114,7 +114,10 @@ function sortBag(){inventory.sort((a,b)=>Number(isWorn(b))-Number(isWorn(a))||qu
 function requestDiscard(id){if(!inventory.includes(id)||isWorn(id)){pendingDiscard=null;bagNotice='請先卸下裝備';return}pendingDiscard=id;bagNotice='確定丟棄 '+baseName(id)+'？'}
 function confirmDiscard(){const id=pendingDiscard;pendingDiscard=null;if(id&&inventory.includes(id))discardItem(id)}
 function discardItem(id){if(equipped===id||Object.values(gear).includes(id)){bagNotice='請先卸下裝備';return}inventory=inventory.filter(x=>x!==id);delete itemInstances[id];delete itemQuality[id];delete enhancement[id];if(bagSelected===id)bagSelected=null;bagPage=Math.min(bagPage,Math.max(0,Math.ceil(inventory.length/4)-1));bagNotice='已丟棄裝備'}
-function restoreInventory(save){const oldInventory=[...save.inventory],oldGear=save.gear||{},oldEquipped=save.equipped;inventory=[];itemInstances={};itemQuality={};nextItemId=1;const migrated=Object.create(null);for(const old of oldInventory){const name=save.itemInstances?.[old]||old;if(!Object.hasOwn(itemData,name))continue;const q=save.itemQuality?.[old];const target=validQuality(q)?namedDrop(name,Math.max(itemData[name].tier,q.tier)):name;let id;if(/^item-[1-9][0-9]*$/.test(old)&&!Object.hasOwn(itemInstances,old)&&inventory.length<BAG_CAPACITY&&Number.isSafeInteger(Number(old.slice(5)))&&Number(old.slice(5))<1e12){id=old;itemInstances[id]=target;inventory.push(id);nextItemId=Math.max(nextItemId,Number(id.slice(5))+1);if(validQuality(q))itemQuality[id]={...q,tier:itemData[target].tier}}else{id=createItem(target,validQuality(q)?{...q,tier:itemData[target].tier,special:q.special??null}:null)}if(id)migrated[old]=id}equipped=migrated[oldEquipped]||null;gear=restoreGear(Object.fromEntries(Object.entries(oldGear).map(([slot,id])=>[slot,migrated[id]])));}
+function restoreInventory(save){const oldInventory=[...save.inventory],oldGear=save.gear||{},oldEquipped=save.equipped;inventory=[];itemInstances={};itemQuality={};const issued=Number.isSafeInteger(save.nextItemId)&&save.nextItemId>0&&save.nextItemId<=1e12?save.nextItemId:1;
+const reserved=questStates[firstCommissionId]?.rewardId;
+const reservedNext=reserved?Number(reserved.slice(5))+1:1;
+nextItemId=Math.max(issued,reservedNext<=1e12?reservedNext:1);const migrated=Object.create(null);for(const old of oldInventory){const name=save.itemInstances?.[old]||old;if(!Object.hasOwn(itemData,name))continue;const q=save.itemQuality?.[old];const target=validQuality(q)?namedDrop(name,Math.max(itemData[name].tier,q.tier)):name;let id;if(/^item-[1-9][0-9]*$/.test(old)&&!Object.hasOwn(itemInstances,old)&&inventory.length<BAG_CAPACITY&&Number.isSafeInteger(Number(old.slice(5)))&&Number(old.slice(5))<1e12){id=old;itemInstances[id]=target;inventory.push(id);nextItemId=Math.max(nextItemId,Number(id.slice(5))+1);if(validQuality(q))itemQuality[id]={...q,tier:itemData[target].tier}}else{id=createItem(target,validQuality(q)?{...q,tier:itemData[target].tier,special:q.special??null}:null)}if(id)migrated[old]=id}equipped=migrated[oldEquipped]||null;gear=restoreGear(Object.fromEntries(Object.entries(oldGear).map(([slot,id])=>[slot,migrated[id]])));}
 let bagTab='gear',bagSelected=null;
 const bagTabs=[['gear','裝備'],['potion','消耗品'],['material','材料']];
 function bagTabAt(q){if(q.y<185||q.y>218||q.x<425||q.x>=855)return null;return bagTabs[Math.floor((q.x-425)/144)]?.[0]||null}
@@ -206,13 +209,20 @@ function canBreakthrough(key){
   const growth=martialGrowth[key];
   return growth.level===5&&!growth.breakthrough&&growth.proficiency>=proficiencyGoal(growth);
 }
+let martialNotice='';
 function breakthroughMartial(key){
-  if(!canBreakthrough(key))return;
-  martialPoints--;
+  if(!canBreakthrough(key)){martialNotice='需要 Lv.5 滿熟練度及 1 武學點';return}
   const growth=martialGrowth[key];
-  growth.breakthrough=true;
-  growth.level=6;
-  growth.proficiency=0;
+  const previous={...growth};
+  martialPoints--;
+  Object.assign(growth,{breakthrough:true,level:6,proficiency:0});
+  if(!persistCurrentCharacter()){
+    martialPoints++;
+    Object.assign(growth,previous);
+    martialNotice='存檔失敗，突破已撤回';
+    return;
+  }
+  martialNotice='突破成功，武學升至 Lv.6';
 }
 function addSwordSkill(key){
   if(jobProfile().tab!=='sword'||martialPoints<=0)return;
@@ -811,7 +821,42 @@ function reforgeItem(id,random=Math.random){if(!inventory.includes(id)||!itemDef
 function shopRows(){if(shopMode==='salvage')return inventory.filter(id=>canSell(id)&&salvageYield(id)>0);if(shopMode==='reforge')return inventory.filter(id=>itemDef(id)?.tier>=2);return shopMode==='forge'?inventory.filter(id=>!!itemDef(id)):shopMode==='buy'?shopStock():inventory.filter(canSell)}
 function closeShop(){shopOpen=false;shopPending=null;resetJoy()}
 function openShop(){npcDialogue=null;shopOpen=true;shopMode='buy';shopPage=0;shopPending=null;shopNotice='';resetJoy()}
-function shopTap(q){if(q.x>=920&&q.x<=1030&&q.y>=110&&q.y<=165){closeShop();return}if(q.y>=175&&q.y<=220){const modes=['buy','sell','forge','salvage','reforge'];const i=Math.floor((q.x-280)/145);if(i>=0&&i<5)shopMode=modes[i];shopPage=0;shopPending=null;return}if(shopPending){if(q.y>=530&&q.y<=580){if(q.x>=570&&q.x<=710){shopPending=null;return}if(q.x>=760&&q.x<=950)shopNotice=shopMode==='salvage'?salvageItem(shopPending):shopMode==='reforge'?reforgeItem(shopPending):shopMode==='forge'?enhanceItem(shopPending):shopMode==='buy'?buyShop(shopPending):sellShop(shopPending);shopPending=null;shopPage=Math.min(shopPage,Math.max(0,Math.ceil(shopRows().length/4)-1))}return}if(q.y>=530&&q.y<=580){if(q.x>=280&&q.x<=400)shopPage=Math.max(0,shopPage-1);if(q.x>=410&&q.x<=530)shopPage=Math.min(Math.max(0,Math.ceil(shopRows().length/4)-1),shopPage+1);return}const i=Math.floor((q.y-235)/66);if(i>=0&&i<4&&q.x>=280&&q.x<=1000)shopPending=shopRows()[shopPage*4+i]||null}
+const shopActions={buy:buyShop,sell:sellShop,forge:enhanceItem,salvage:salvageItem,reforge:reforgeItem};
+function commitShopTrade(mode,id){
+ const before={silver,forgeOre,potions:{...potions},inventory:[...inventory],equipped,gear:{...gear},
+  itemInstances:{...itemInstances},itemQuality:{...itemQuality},enhancement:{...enhancement},nextItemId,
+  bagSelected,bagPage,bagNotice};
+ const notice=shopActions[mode](id);
+ if(silver===before.silver&&forgeOre===before.forgeOre&&inventory.length===before.inventory.length)return notice;
+ if(persistCurrentCharacter())return notice;
+ ({silver,forgeOre,potions,inventory,equipped,gear,itemInstances,itemQuality,enhancement,nextItemId,
+  bagSelected,bagPage,bagNotice}=before);
+ return '存檔失敗，交易已撤回';
+}
+function shopTap(q){
+ if(q.x>=920&&q.x<=1030&&q.y>=110&&q.y<=165){closeShop();return}
+ if(q.y>=175&&q.y<=220){
+  const mode=Object.keys(shopActions)[Math.floor((q.x-280)/145)];
+  if(mode){shopMode=mode;shopPage=0;shopPending=null;shopNotice=''}
+  return;
+ }
+ if(q.y>=530&&q.y<=580){
+  const lastPage=()=>Math.max(0,Math.ceil(shopRows().length/4)-1);
+  if(shopPending){
+   if(q.x>=570&&q.x<=710)shopPending=null;
+   else if(q.x>=760&&q.x<=950){
+    shopNotice=commitShopTrade(shopMode,shopPending);
+    shopPending=null;
+    shopPage=Math.min(shopPage,lastPage());
+   }
+  }else if(q.x>=280&&q.x<=400)shopPage=Math.max(0,shopPage-1);
+  else if(q.x>=410&&q.x<=530)shopPage=Math.min(lastPage(),shopPage+1);
+  return;
+ }
+ if(shopPending)return;
+ const i=Math.floor((q.y-235)/66);
+ if(i>=0&&i<4&&q.x>=280&&q.x<=1000)shopPending=shopRows()[shopPage*4+i]||null;
+}
 function drawShop(){
   ctx.save();
   ctx.fillStyle='#000b';
@@ -1047,7 +1092,7 @@ function toggleCombatMenu(point){
     if(bagOpen&&questStates[firstCommissionId]?.claimed&&!questStates[firstCommissionId].finished)
       openFirstCommissionReward();
   }
-  if(martialOpen&&martialTab!=='light')martialTab=jobProfile().tab;
+  if(martialOpen){martialNotice='';if(martialTab!=='light')martialTab=jobProfile().tab;}
   resetJoy();
   return true;
 }
@@ -2147,7 +2192,7 @@ drawCombatHUD(route);if(win){ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);ctx.fil
   bar(400,y+46,215,11,growth.proficiency,goal,'#8deaff');
   ctx.fillStyle='#fff';ctx.font='13px sans-serif';
   ctx.fillText('熟練度 '+growth.proficiency+' / '+goal,625,y+56);
-}else ctx.fillText(r[2],400,y+49);if(martialTab==='light'?i<2:i===2||i<2&&(martialTab==='sword'||i===1)){ctx.fillStyle=r[5]?'#355f82':'#444';ctx.fillRect(650,y+5,70,30);ctx.fillStyle=r[5]?'#fff4b0':'#999';ctx.textAlign='center';ctx.font='bold 16px sans-serif';ctx.fillText(martialTab==='light'?(equippedLight===r[4]?'卸下':'裝備'):(i===2?secondarySkill:martialTab==='spear'?equippedSpear:martialTab==='bow'?equippedBow:equippedSword)===r[4]?(i===2?'卸下':'已裝備'):'裝備',685,y+26);const actionReady=growth?canBreakthrough(key):r[3];ctx.fillStyle=actionReady?'#c8a45b':'#555';ctx.fillRect(730,y+5,75,30);ctx.fillStyle=actionReady?'#171b20':'#999';ctx.fillText(growth?'突破':'學習',767,y+26);ctx.textAlign='left'}});ctx.fillStyle='#ccc';ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText('再點右上角「武學」關閉',W/2,605)}if(gameOver){ctx.fillStyle='#000c';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='white';ctx.font='bold 58px sans-serif';ctx.fillText('戰鬥失敗',W/2,270);ctx.font='26px sans-serif';ctx.fillText(playerName+'力竭倒下',W/2,325);ctx.fillStyle='#29465f';ctx.fillRect(480,500,320,110);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(480,500,320,110);ctx.fillStyle='white';ctx.font='bold 32px sans-serif';ctx.fillText('重新挑戰',W/2,568)}if(statsOpen||martialOpen||bagOpen)drawPlayerHUD();drawCombatMenu();drawPotionQuick();drawChestAction();if(worldMapOpen)drawWorldMap(route);if(npcDialogue)drawNPCDialogue();if(shopOpen)drawShop();if(questOpen)drawQuests();if(sectOpen)drawSect();}
+}else ctx.fillText(r[2],400,y+49);if(martialTab==='light'?i<2:i===2||i<2&&(martialTab==='sword'||i===1)){ctx.fillStyle=r[5]?'#355f82':'#444';ctx.fillRect(650,y+5,70,30);ctx.fillStyle=r[5]?'#fff4b0':'#999';ctx.textAlign='center';ctx.font='bold 16px sans-serif';ctx.fillText(martialTab==='light'?(equippedLight===r[4]?'卸下':'裝備'):(i===2?secondarySkill:martialTab==='spear'?equippedSpear:martialTab==='bow'?equippedBow:equippedSword)===r[4]?(i===2?'卸下':'已裝備'):'裝備',685,y+26);const actionReady=growth?canBreakthrough(key):r[3];ctx.fillStyle=actionReady?'#c8a45b':'#555';ctx.fillRect(730,y+5,75,30);ctx.fillStyle=actionReady?'#171b20':'#999';ctx.fillText(growth?'突破':'學習',767,y+26);ctx.textAlign='left'}});ctx.fillStyle='#ccc';ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText(martialNotice||'再點右上角「武學」關閉',W/2,605)}if(gameOver){ctx.fillStyle='#000c';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='white';ctx.font='bold 58px sans-serif';ctx.fillText('戰鬥失敗',W/2,270);ctx.font='26px sans-serif';ctx.fillText(playerName+'力竭倒下',W/2,325);ctx.fillStyle='#29465f';ctx.fillRect(480,500,320,110);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(480,500,320,110);ctx.fillStyle='white';ctx.font='bold 32px sans-serif';ctx.fillText('重新挑戰',W/2,568)}if(statsOpen||martialOpen||bagOpen)drawPlayerHUD();drawCombatMenu();drawPotionQuick();drawChestAction();if(worldMapOpen)drawWorldMap(route);if(npcDialogue)drawNPCDialogue();if(shopOpen)drawShop();if(questOpen)drawQuests();if(sectOpen)drawSect();}
 
 // A4-58 game state adapter: the original drawing, combat and martial systems remain unchanged.
 /* A4-59-J: always initialize a new character from clean game defaults. */

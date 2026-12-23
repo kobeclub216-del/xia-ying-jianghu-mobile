@@ -220,3 +220,8 @@ Lv.13、0 EXP 到 Lv.18 共需 5,200 EXP。這版寒霧嶺可計數的普通與�
 
 - Node 邏輯 79 項、Chromium 觸控回歸及 30 項存檔頁通過。觸控過場後直接讀取存檔確認到達玄月，模擬寶箱拒寫確認物品、資源與旗標復原，之後可成功重試。以死亡狀態觸控復活，立即確認保存同一地圖、滿血與已開寶箱。既有奇遇門檻、換日、套裝及舊檔隔離回歸通過。
 - iPhone Safari 真機待測。建議開寶箱後立即切至背景再回來，並在玄月死亡復活後重開確認。
+
+## V4-Codex C01-3
+
+- 擴充 Chromium 回歸，實際觸控向秦遠領取寒霧獎勵、開啟下一區委託、另行接取玄月並確認步行路線和返回原委託頁。Node 79 項、Chromium 觸控與 30 項存檔頁通過。
+- 自然遊玩執行 `GAME_TEST_ROUTE=shared GAME_TEST_SUPPLIES=1 GAME_TEST_POST_PINE=moon GAME_TEST_JOB=sword node tests/a4-73-natural-play.cjs`。同一路線可改用 `bow` 或 `spear`。完整自然樣本與真機仍待驗。

@@ -682,6 +682,15 @@ async function run() {
     assert.equal(await value('silver'),beforeFrostClaim+frostReward);
     await chooseQuest('frostRegion',900);
     assert.equal(await value('silver'),beforeFrostClaim+frostReward);
+    assert.equal(await value('questNotice'),'玄月秘聞｜Lv.22–25');
+    assert.equal(await value('Boolean(questStates.moonRegion)'),false,'next commission waits for acceptance');
+    assert.ok(await value('questRows().slice(questPage*3,questPage*3+3).some(q=>q.id==="moonRegion")'));
+    await chooseQuest('moonRegion');
+    assert.equal(await value('questStates.moonRegion.progress'),0);
+    await chooseQuest('moonRegion',900);
+    assert.equal(await value('activeQuestRoute().destination'),9);
+    await tap(780,145);
+    assert.equal(await value('questNPC'),'traveler');
     await tap(965,140);
     await returnToSlots();
     await page.getByRole('button', {name: '建立角色', exact: true}).first().tap();

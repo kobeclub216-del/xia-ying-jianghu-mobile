@@ -10,7 +10,8 @@ const profile=profiles[process.env.GAME_TEST_JOB || 'sword'];
 assert.ok(profile,'GAME_TEST_JOB must be sword, bow or spear');
 const route=process.env.GAME_TEST_ROUTE || 'direct';
 const buySupplies=process.env.GAME_TEST_SUPPLIES === '1';
-const fullFrost=process.env.GAME_TEST_POST_PINE === 'frost';
+const fullMoon=process.env.GAME_TEST_POST_PINE === 'moon';
+const fullFrost=fullMoon || process.env.GAME_TEST_POST_PINE === 'frost';
 const fullCliff=fullFrost || process.env.GAME_TEST_POST_PINE === 'cliff';
 const fullPine=fullCliff || process.env.GAME_TEST_POST_PINE === 'full';
 const continueToCliff=fullPine || process.env.GAME_TEST_POST_PINE === '1';
@@ -45,6 +46,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       activeRoute:activeQuestRoute()?.next, pine:questStates.pineRegion?.progress, cliff:questStates.cliffRegion?.progress,
       cliffBoss:questStates.cliffRegion?.bossDone, frost:questStates.frostRegion?.progress,
       frostElite:questStates.dailyEliteFrost?.progress, frostBoss:questStates.dailyBossFrost?.progress,
+      moon:questStates.moonRegion?.progress,moonBoss:questStates.moonRegion?.bossDone,
       progress:questStates.firstPineCommission?.progress,
       patrol:questStates.patrol?.progress, training:questStates.training?.progress,
       exp, armor:Object.values(gear).map(baseName),
@@ -284,6 +286,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
       await selectQuest('pineRegion');
       await selectQuest('cliffRegion');
       if(fullCliff)await selectQuest('frostRegion');
+      if(fullMoon)await selectQuest('moonRegion');
       if(fullFrost){
         await selectQuest('dailyEliteFrost');
         await selectQuest('dailyBossFrost');
@@ -348,6 +351,7 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
         await cache('frostCache');
         assert.ok(await page.evaluate(()=>openedChests.frostCache));
         assert.ok(await page.evaluate(()=>inventory.some(id=>baseName(id)==='寒霧護腕')));
+        if(fullMoon)await equipArmor('寒霧護腕');
         const afterCache=await read();
         await tap(640,180);
         assert.equal((await read()).silver,afterCache.silver,'cache pays once');
@@ -381,6 +385,29 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
           await followSteps([7,6,5,4,2,3]);
           await talk();
           postPine.frostClaim=checkpoint(await claimVerified('frostRegion'));
+          if(fullMoon){
+            deadline=Date.now()+420000;
+            await tap(950,145);
+            await tap(740,57);
+            await followRoute('moonRegion',[2,4,5,6,7,8,9]);
+            const moonDeaths=deaths;
+            const moonStart=Date.now();
+            postPine.moonArrival=checkpoint(await read());
+            console.log(JSON.stringify({job:profile.job,moonArrival:postPine.moonArrival}));
+            await cache('moonCache');
+            await equipArmor('玄月戰靴');
+            await until(s=>s.level>=22,s=>huntInRegion(s,9,huntRegulars));
+            await cache('moonEncounter');
+            assert.ok(await page.evaluate(()=>openedChests.moonEncounter));
+            const count=await page.evaluate(()=>questCatalog.find(q=>q.id==='moonRegion').count);
+            postPine.moonHunt=checkpoint(await until(s=>s.moon>=count,s=>huntInRegion(s,9,huntRegulars)));
+            postPine.moonBoss=checkpoint(await until(s=>s.moonBoss,s=>huntInRegion(s,9,state=>fight(state,'moonBoss'))));
+            await followSteps([8,7,6,5,4,2,3]);
+            await talk();
+            postPine.moonClaim=checkpoint(await claimVerified('moonRegion'));
+            postPine.moonDeaths=deaths-moonDeaths;
+            postPine.moonSeconds=Math.round((Date.now()-moonStart)/1000);
+          }
         }
       }
     }

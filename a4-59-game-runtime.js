@@ -620,6 +620,13 @@ function questRows(){
  questPage=Math.min(questPage,questLastPage(rows));
  return rows;
 }
+function nextRegionalCommission(quest){
+ if(questNPC!==quest.npc||!questStates[quest.id]?.claimed)return null;
+ const index=regionalQuestCatalog.indexOf(quest);
+ if(index<0)return null;
+ const next=regionalQuestCatalog[index+1];
+ return next&&!questStates[next.id]?.claimed?next:null;
+}
 function questTap(q){
  if(q.x>=900&&q.x<=1030&&q.y>=110&&q.y<=170){questOpen=false;resetJoy();return}
  const rows=questRows();
@@ -634,6 +641,10 @@ function questTap(q){
  if(a.id===firstCommissionId&&questStates[a.id]?.claimed){
   if(q.x>=785&&(q.y-195)%100>=49)finishFirstCommission();
   else if(q.x>=785)openFirstCommissionReward();
+ }else if(q.x>=785&&nextRegionalCommission(a)){
+  const next=nextRegionalCommission(a);
+  questPage=Math.floor(rows.indexOf(next)/3);
+  questNotice=next.title+'｜'+worldMapLevels[next.map];
  }else if(q.x>=785&&canOpenQuestRoute(a)){
   trackedQuestId=a.id;
   mapQuestReturn={npc:questNPC,page:questPage};
@@ -703,8 +714,9 @@ function drawQuests(){
    hudPanel(785,y+12,205,64,false);
    ctx.fillStyle='#fff1d6';
    ctx.font='18px sans-serif';
-   const status=questStatus(q);
-   const location=questNPC&&!canRoute?'':questTrackerLocation(q);
+   const next=nextRegionalCommission(q);
+   const status=next?'下一區委託 ›':questStatus(q);
+   const location=next?next.title:questNPC&&!canRoute?'':questTrackerLocation(q);
    ctx.fillText(status,795,y+(location?40:49),185);
    if(location){
     ctx.fillStyle='#f4ddb0';

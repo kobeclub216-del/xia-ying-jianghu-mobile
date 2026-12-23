@@ -580,8 +580,38 @@ async function run() {
       p.x = 650;
       p.y = 540;
     });
+    const readActiveSave = () => page.evaluate(() => {
+      const prefix = JianghuCharacterProgress.PREFIX;
+      return Object.keys(localStorage).filter(key => key.startsWith(prefix))
+        .map(key => JSON.parse(localStorage.getItem(key)).progress)
+        .find(save => save.playerName === playerName);
+    });
+    assert.equal((await readActiveSave()).mapId, 9, 'portal saves the arrival');
+    const beforeCache = await value('JSON.stringify(jianghuGame.snapshot())');
+    await page.evaluate(() => {
+      window.originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = () => {throw new Error('C01 cache write denied');};
+    });
+    try {
+      await tap(640, 180);
+      assert.match(await value('chestNotice'), /存檔失敗/);
+      const afterCache = await value('jianghuGame.snapshot()');
+      for (const key of ['openedChests', 'inventory', 'itemInstances', 'itemQuality', 'nextItemId', 'silver', 'forgeOre']) {
+        assert.deepEqual(afterCache[key], JSON.parse(beforeCache)[key], key);
+      }
+    } finally {
+      await page.evaluate(() => {Storage.prototype.setItem = window.originalSetItem;});
+    }
     await tap(640, 180);
     assert.equal(await value('openedChests.moonCache'), true);
+    assert.equal((await readActiveSave()).openedChests.moonCache, true);
+    await value('p.hp=0; gameOver=true;');
+    await tap(640,550);
+    const revived = await readActiveSave();
+    assert.equal(revived.mapId, 9);
+    assert.equal(revived.player.hp, revived.player.max);
+    assert.equal(revived.gameOver, false);
+    assert.equal(revived.openedChests.moonCache, true);
     const chestSilver = await value('silver');
     await tap(640, 180);
     assert.equal(await value('silver'), chestSilver, 'one-time chest cannot pay twice');

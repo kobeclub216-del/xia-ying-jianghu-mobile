@@ -231,3 +231,9 @@ Lv.13、0 EXP 到 Lv.18 共需 5,200 EXP。這版寒霧嶺可計數的普通與�
 - 79 項 Node、30 項存檔頁及完整 Chromium 觸控回歸通過。在獨立三職角色上，使用既有升級規則準備點數，再用觸控習得連射與橫掃。確認舊測試按鈕的點擊位置不再改變點數或熟練度，三職技能實際命中後增加熟練度並可讀回。
 - Playwright WebKit 下載網域被雲端網路規則拒絕（403），未執行 WebKit。iPhone Safari 真機仍待驗。
 - 集中驗收可走秦遠回報寒霧→玄月秘聞→玄月古道，確認橫向工具列與缺口、右欄觸控、寶箱及 Lv.22 石碑，並在復活、背景切換、重開後核對角色進度與武學。
+
+## C01 集中驗收與玄月補測
+
+- 整合版本 `384a3ed` 的 [Actions](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/actions/runs/51236365657) 及 [Pages 部署](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/actions/runs/51236363059) 已完成。[iPhone Safari 測試入口](https://kobeclub216-del.github.io/xia-ying-jianghu-mobile/a4-59-playtest.html) 為整合分支既有 Pages，雲端無法直接連至公開網域，實機待驗。
+- 額外 Chromium 667×375 橫向完整觸控回歸通過。玄月附加案例以預置狩獵與探索進度開始，觸控擊敗 Boss、向秦遠領獎，確認立即寫入、重領不重發、切角讀回仍正確。
+- 劍俠以新角自然遊玩，含共享成長委託、購藥與穿戴寒霧護腕。領赤松試鋒武器後 271 秒抵達寒霧（Lv.13／339 EXP，該段倒下 5 次），456 秒狩獵達 30/30（Lv.16／679 EXP）。完成雙懸賞且回到寒霧後，在 Lv.17／1,104 EXP、剩 116 EXP 到 Lv.18、兩種補藥均用盡時觸及寒霧段 300 秒時限。此樣本未進入玄月，遊俠與武者完整玄月自然樣本待測。接續先比較既有補給、武學與實際裝備策略，再評估是否提出調整企劃。

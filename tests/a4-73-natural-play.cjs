@@ -40,7 +40,9 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
     }
     const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,storageState:saved?.storage});
     const page=await context.newPage(), touch=await context.newCDPSession(page);
-    await page.goto(new URL('a4-59-playtest.html', process.env.GAME_TEST_URL || 'http://127.0.0.1:8765').href);
+    const url=new URL('a4-59-playtest.html',process.env.GAME_TEST_URL||saved?.storage.origins[0]?.origin||'http://127.0.0.1:8765');
+    if(saved)assert.ok(saved.storage.origins.some(entry=>entry.origin===url.origin),'checkpoint and game URL must have the same origin');
+    await page.goto(url.href);
     if(saved){
       await page.locator('#homeContinue').tap();
       await page.getByRole('article').filter({hasText:'自然'+profile.job})
@@ -135,8 +137,9 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       throw Error('自然流程逾時 '+JSON.stringify(await read()));
     };
     const travel=async (destination)=>until(s=>s.mapId===destination,async s=>{
-      const portal=s.portals.find(p=>p.to===destination);
-      assert.ok(portal);
+      const next=await page.evaluate(({from,to})=>nextQuestPortal(from,to),{from:s.mapId,to:destination});
+      const portal=s.portals.find(p=>p.to===next);
+      assert.ok(portal,'no route from map '+s.mapId+' to '+destination);
       await approach(s,portal.x,portal.y);
     });
     const openVillageNPC=async (id)=>{
@@ -561,7 +564,8 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         await savePhase('moon-field',postPine,early);
         await until(s=>s.moonBoss,s=>huntInRegion(s,9,state=>fight(state,'moonBoss')));
         await mark('moonBoss');
-        await followSteps([8,7,6,5,4,2,3]);
+        await savePhase('moon-field',postPine,early);
+        await travel(3);
         await talk();
         await claimVerified('moonRegion');
         if(surveys)await claimVerified('moonSurvey');

@@ -108,4 +108,22 @@ function itemDef(){return {set}} function specialTotal(){return 8}
 `,combat);
 for(const [n,t] of [[0,0],[.799,0],[.8,1],[.95,2],[.98,3],[.995,4],[.999,5]]){assert.equal(vm.runInContext('rollQuality(()=>'+n+').tier',combat),t);passed++}
 for(const [expr,want] of [['regionalCount("moon")',4],['regionalBonus("crit")',8],['combatCrit(100,()=>0)',170],['combatCrit(100,()=>.99)',100],['set="frost";regionalBonus("guard")',7],['regionalBonus("def")',10],['gear.c=null;regionalBonus("def")',0]]){assert.equal(vm.runInContext(expr,combat),want,expr);passed++}
+
+for(const [id,parent,first,second] of [
+ ['frostSurvey','frostRegion','frostTrailMarker','frostWatchMarker'],
+ ['moonSurvey','moonRegion','moonBridgeMarker','moonRoadMarker']
+]){
+ const key=JSON.stringify(id), quest='questCatalog.find(q=>q.id==='+key+')';
+ run('questStates={};openedChests={};silver=exp=0');
+ check(id+' requires regional acceptance', '!acceptQuest('+key+',"traveler")');
+ run('acceptQuest('+JSON.stringify(parent)+',"traveler")');
+ check(id+' accepts with regional quest still open', 'acceptQuest('+key+',"traveler")');
+ run('openedChests['+JSON.stringify(first)+']=true');
+ check(id+' first landmark alone insufficient', '!questReady('+quest+',questStates['+key+'])');
+ run('openedChests['+JSON.stringify(second)+']=true;claimQuest('+key+',"traveler")');
+ check(id+' exploration reward', 'questStates['+key+'].claimed&&exp===questRewards['+key+'].exp');
+ run('questStates=restoreQuests(JSON.parse(JSON.stringify(questStates)));claimQuest('+key+',"traveler")');
+ check(id+' single reward after restore', 'silver===questRewards['+key+'].silver');
+}
+
 console.log(passed+' checks passed');

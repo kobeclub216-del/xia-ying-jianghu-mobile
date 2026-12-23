@@ -17,6 +17,7 @@ const fullCliff=fullFrost || process.env.GAME_TEST_POST_PINE === 'cliff';
 const fullPine=fullCliff || process.env.GAME_TEST_POST_PINE === 'full';
 const continueToCliff=fullPine || process.env.GAME_TEST_POST_PINE === '1';
 assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must be direct, training or shared');
+const surveys=fullMoon&&process.env.GAME_TEST_SURVEYS==='1';
 const checkpointFile=process.env.GAME_TEST_CHECKPOINT;
 const resume=process.env.GAME_TEST_RESUME==='1';
 assert.ok(!resume || (checkpointFile && fullMoon), 'resume requires a checkpoint file and the moon route');
@@ -30,7 +31,8 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       assert.equal(saved.version,1);
       assert.equal(saved.job,profile.job);
       assert.equal(saved.route,route);
-      assert.ok(['frost','frost-return','moon','moon-field'].includes(saved.phase),'unknown checkpoint phase');
+      assert.equal(Boolean(saved.surveys),surveys);
+      assert.ok(['village','first-pine','regional','frost','frost-return','moon','moon-field'].includes(saved.phase),'unknown checkpoint phase');
     }
     const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,storageState:saved?.storage});
     const page=await context.newPage(), touch=await context.newCDPSession(page);
@@ -76,7 +78,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       equipped:baseName(equipped), reward:questStates.firstPineCommission?.rewardId
     }));
     const approach=async(s,x,y)=>move(x-s.x,(y-s.y)/.72,Math.max(55,Math.min(290,Math.hypot(x-s.x,y-s.y)*3.4)));
-    let deaths=saved?.deaths ?? 0,lastStage,finishingLevel;
+    let deaths=saved?.deaths ?? 0,lastStage,finishingLevel=saved?.early?.finishingLevel;
     const startedAt=Date.now()-(saved?.elapsedMs ?? 0);
     const totals=saved?.totals ?? {silverEarned:0,silverSpent:0,potionsUsed:0,elixirUsed:0};
     await page.evaluate(totals=>{
@@ -95,7 +97,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
     const savePhase=async (phase,postPine,early)=>{
       if(!checkpointFile||!fullMoon)return;
       assert.equal(await page.evaluate(()=>gameHome.persist()),true,'natural checkpoint save');
-      const payload={version:1,job:profile.job,route,phase,deaths,elapsedMs:Date.now()-startedAt,
+      const payload={version:1,job:profile.job,route,surveys,phase,deaths,elapsedMs:Date.now()-startedAt,
         postPine,early,totals:await page.evaluate(()=>runTotals),storage:await context.storageState()};
       const pending=checkpointFile+'.pending';
       await fs.writeFile(pending,JSON.stringify(payload),{mode:0o600});
@@ -114,10 +116,10 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       if(profile===profiles.sword&&s.skillCD<=0&&dx*s.face>=0&&Math.hypot(dx,dy)<190){await tap(1030,450);return}
       if(fullMoon&&dx*s.face>0&&((s.rapid&&s.skillCD<=0&&Math.abs(dx)<320&&Math.abs(dy)<48)||
         (s.sweep&&s.sweepCD<=0&&Math.hypot(dx,dy)<170))){await tap(1030,450);return}
-      if(Math.abs(dx)<profile.range&&Math.abs(dy)<profile.vertical){await tap(1100,570);return}
+      if(Math.abs(dx)<(fullMoon&&profile===profiles.bow?380:profile.range)&&Math.abs(dy)<profile.vertical){await tap(1100,570);return}
       await approach(s,enemy.x,enemy.y);
     };
-    let deadline=Date.now()+(route==='direct'?170000:250000);
+    let deadline=Date.now()+(fullMoon?phaseSeconds*1000:route==='direct'?170000:250000);
     const until=async (done,step)=>{
       while(Date.now()<deadline){
         const s=await read();
@@ -170,6 +172,10 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         else await approach(s,1210,330);
       });
       await travel(3);
+      await savePhase('village',null,{finishingLevel});
+    }
+    if(!saved||saved.phase==='village'){
+      if(fullMoon)deadline=Date.now()+phaseSeconds*1000;
       const trainingStages=[
         {npc:'elder',quest:'patrol',map:2,monster:'bandit',waitX:830,armor:'青紋衣'},
         {npc:'mentor',quest:'training',map:4,monster:'guard',waitX:360,armor:'玄鐵冠'}
@@ -239,10 +245,20 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         assert.equal(after.potions,before.potions+1);
         supplies={silverBefore:before.silver,silverAfter:after.silver,potionsBefore:before.potions,potionsAfter:after.potions};
       }
+      if(fullMoon&&profile!==profiles.sword){
+        if(!await page.evaluate(()=>combatMenuExpanded))await tap(1210,57);
+        await tap(1022,57);
+        await tap(770,profile===profiles.bow?350:320);
+        assert.ok(await page.evaluate(()=>bowPath.rapid||spearPath.sweep));
+        await tap(1022,57);
+      }
       for(const map of [2,4,5,6])await travel(map);
       const arrival=await read();
-      const arrivalLevel=arrival.level;
-      const deathsBeforePine=deaths;
+      early={finishingLevel,arrivalLevel:arrival.level,arrivalExp:arrival.exp,armor:arrival.armor,deathsBeforePine:deaths,supplies};
+      await savePhase('first-pine',null,early);
+    }
+    if(!saved||saved.phase==='village'||saved.phase==='first-pine'){
+      if(fullMoon)deadline=Date.now()+phaseSeconds*1000;
       await until(s=>s.progress===3,async s=>{
         if(s.mapId===6)await fight(s);
         else {
@@ -252,8 +268,8 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         }
       });
       const huntEnd=await read();
-      const clearLevel=huntEnd.level;
-      if(supplies)supplies.potionsAtClear=huntEnd.potions;
+      if(early.supplies)early.supplies.potionsAtClear=huntEnd.potions;
+      early.clearLevel=huntEnd.level;
       for(const map of [5,4,2,3])await travel(map);
       await talk();
       await tap(910,230);
@@ -264,12 +280,14 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       assert.equal((await read()).equipped,profile.weapon);
       assert.equal(await page.evaluate(()=>questStates.firstPineCommission.finished),true);
       await tap(1116,57);
+      early.reward=reward;
+      await savePhase('regional',null,early);
       await talk();
       assert.ok(await page.evaluate(()=>questRows().some(quest=>quest.id==='pineRegion')));
-    early={finishingLevel,arrivalLevel,arrivalExp:arrival.exp,armor:arrival.armor,clearLevel,deathsBeforePine,reward,supplies};
     }
     let postPine=saved?.postPine;
-    const phase=saved?.phase;
+    const phase=['village','first-pine','regional'].includes(saved?.phase)?null:saved?.phase;
+    if(saved?.phase==='regional')await talk();
     if(continueToCliff){
       const segmentStart=Date.now(), deathsAtReward=deaths;
       deadline=segmentStart+(fullPine?600000:120000);
@@ -361,6 +379,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         await selectQuest('cliffRegion');
         if(fullCliff)await selectQuest('frostRegion');
         if(fullMoon)await selectQuest('moonRegion');
+        if(surveys){await selectQuest('frostSurvey');await selectQuest('moonSurvey');}
         if(fullFrost){
           await selectQuest('dailyEliteFrost');
           await selectQuest('dailyBossFrost');
@@ -400,13 +419,6 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
           const {claim,restock}=await claimAndRestock('cliffRegion',[6,5,4,2,3]);
           postPine.cliffClaim=claim;
           postPine.cliffRestock=restock;
-          if(fullMoon&&profile!==profiles.sword){
-            if(!await page.evaluate(()=>combatMenuExpanded))await tap(1210,57);
-            await tap(1022,57);
-            await tap(770,profile===profiles.bow?350:320);
-            assert.ok(await page.evaluate(()=>bowPath.rapid||spearPath.sweep));
-            await tap(1022,57);
-          }
           await tap(740,57);
           deadline=Date.now()+phaseSeconds*1000;
           await followRoute('frostRegion',[2,4,5,6,7,8]);
@@ -426,6 +438,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         assert.ok(await page.evaluate(()=>openedChests.frostCache));
         assert.ok(await page.evaluate(()=>inventory.some(id=>baseName(id)==='寒霧護腕')));
         if(fullMoon)await equipArmor('寒霧護腕');
+        if(surveys){await cache('frostTrailMarker');await cache('frostWatchMarker');}
         const afterCache=await read();
         await tap(640,180);
         assert.equal((await read()).silver,afterCache.silver,'cache pays once');
@@ -448,6 +461,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
           const beforeBounties=checkpoint(await read());
           for(const id of ['dailyEliteFrost','dailyBossFrost'])await claimVerified(id);
           const afterBounties=checkpoint(await read());
+          if(surveys)await claimVerified('frostSurvey');
           postPine.frostBounties={beforeBounties,afterBounties};
           await tap(950,145);
           if(fullMoon)await restock(3);
@@ -480,6 +494,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
           await mark('moonArrival');
           await cache('moonCache');
           await equipArmor('玄月戰靴');
+          if(surveys){await cache('moonBridgeMarker');await cache('moonRoadMarker');}
           await savePhase('moon-field',postPine,early);
         }
         await until(s=>s.level>=22,s=>huntInRegion(s,9,huntRegulars));
@@ -495,11 +510,12 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         await followSteps([8,7,6,5,4,2,3]);
         await talk();
         await claimVerified('moonRegion');
+        if(surveys)await claimVerified('moonSurvey');
         await mark('moonClaim');
         postPine.moonDeaths=deaths-postPine.moonArrival.deaths;
         postPine.moonSeconds=postPine.moonClaim.seconds-postPine.moonArrival.seconds;
       }
     }
-    console.log(JSON.stringify({job:profile.job,route,...early,deaths,postPine,seconds:Math.round((Date.now()-startedAt)/1000)}));
+    console.log(JSON.stringify({job:profile.job,route,surveys,...early,deaths,postPine,seconds:Math.round((Date.now()-startedAt)/1000)}));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

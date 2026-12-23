@@ -115,6 +115,8 @@ async function run() {
         check(quest.kind!=='kill'||Object.hasOwn(monsterCatalog,quest.target),'unknown quest kill target '+quest.id);
         check(!quest.boss||monsterCatalog[quest.boss]?.rank==='Boss','invalid quest Boss '+quest.id);
         check((quest.checks||[]).every(id=>chestCatalog.some(chest=>chest.id===id&&chest.map===quest.map)),'unknown or misplaced exploration '+quest.id);
+        check(!quest.requires||questCatalog.some(parent=>parent.id===quest.requires&&parent.map===quest.map),'invalid prerequisite '+quest.id);
+        check(quest.kind!=='survey'||quest.checks.every(id=>chestCatalog.some(chest=>chest.id===id&&chest.survey===quest.id)),'invalid survey landmark '+quest.id);
         const reward=questRewards[quest.id];
         check(quest.id===firstCommissionId||Boolean(reward),'missing quest reward '+quest.id);
         check(!reward?.item||Object.hasOwn(itemData,reward.item),'unknown reward item '+quest.id);
@@ -501,7 +503,8 @@ async function run() {
     });
     assert.deepEqual(renderedBounties,[
       '每日・寒霧精英　找秦遠接取｜300 EXP',
-      '每日・寒霧刀尊　找秦遠接取｜400 EXP'
+      '每日・寒霧刀尊　找秦遠接取｜400 EXP',
+      '寒霧踏查　找秦遠接取｜180 EXP'
     ]);
     const bountyStates = await page.evaluate(() => {
       const frost=questCatalog.find(q=>q.id==='frostRegion');
@@ -692,8 +695,44 @@ async function run() {
     await tap(780,145);
     assert.equal(await value('questNPC'),'traveler');
     await tap(965,140);
+    // Reopen the NPC page to accept both outing surveys.
+    await tap(1050,250);
+    await tap(910,460);
+    await tap(910,460);
+    await chooseQuest('frostSurvey');
+    await chooseQuest('moonSurvey');
+    await tap(965,140);
+    await value('enterHuntingMap(8); p.x=280; p.y=510; enemies.forEach(e=>e.down=30)');
+    const placeAtSurvey = id => page.evaluate(id => {
+      const landmark = chestCatalog.find(entry => entry.id === id);
+      p.x=landmark.x;
+      p.y=landmark.y;
+      enemies.forEach(enemy => enemy.down=30);
+    },id);
+    const enterSurvey = async id => {
+      await placeAtSurvey(id);
+      assert.equal(await value('nearbyChest()?.id'),id);
+      await tap(640,180);
+      assert.equal((await readActiveSave()).openedChests[id],true);
+    };
+    await page.evaluate(() => {
+      window.originalSetItem=Storage.prototype.setItem;
+      Storage.prototype.setItem=()=>{throw new Error('survey write denied')};
+    });
+    try {
+      await tap(640,180);
+      assert.match(await value('chestNotice'),/存檔失敗/);
+      assert.equal(await value('openedChests.frostTrailMarker'),undefined);
+    } finally {
+      await page.evaluate(()=>{Storage.prototype.setItem=window.originalSetItem});
+    }
+    await enterSurvey('frostTrailMarker');
+    await enterSurvey('frostWatchMarker');
+    assert.equal(await value('questMapDestination(questCatalog.find(q=>q.id==="frostSurvey"))'),3);
     await value('enterHuntingMap(8); p.x=1170; p.y=410');
     await holdJoystick(190,560,9);
+    await enterSurvey('moonBridgeMarker');
+    await enterSurvey('moonRoadMarker');
     await value(`for(let i=0;i<40;i++)questEvent('kill','moonGuard',9);
       enemies=[makeHuntingEnemy('moonBoss',p.x+35,p.y,25)];
       enemies[0].hp=1; enemies[0].down=10; p.face=1;`);
@@ -704,6 +743,13 @@ async function run() {
     await tap(1050,250);
     await tap(910,460);
     await tap(910,460);
+    for(const [id,reward] of [['frostSurvey',75],['moonSurvey',100]]){
+      const before=await value('silver');
+      await chooseQuest(id);
+      assert.equal((await readActiveSave()).questStates[id].claimed,true);
+      await chooseQuest(id);
+      assert.equal(await value('silver'),before+reward,'survey rewards are once per character');
+    }
     const moonPayBefore=await value('silver');
     await chooseQuest('moonRegion');
     assert.equal(await value('silver'),moonPayBefore+800);

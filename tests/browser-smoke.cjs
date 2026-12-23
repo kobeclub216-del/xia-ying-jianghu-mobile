@@ -396,6 +396,21 @@ async function run() {
     await tap(1050, 250);
     await tap(910, 460);
     await tap(910, 460);
+    const beforeDeniedReward = await value('jianghuGame.snapshot()');
+    await page.evaluate(() => {
+      window.originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = () => {throw new Error('C01 write denied');};
+    });
+    try {
+      await chooseQuest('dailyPine');
+      assert.match(await value('questNotice'), /存檔失敗/);
+      const afterDeniedReward = await value('jianghuGame.snapshot()');
+      for (const key of ['questStates', 'bountyReputation', 'inventory', 'silver', 'exp', 'level', 'forgeOre']) {
+        assert.deepEqual(afterDeniedReward[key], beforeDeniedReward[key], key);
+      }
+    } finally {
+      await page.evaluate(() => {Storage.prototype.setItem = window.originalSetItem;});
+    }
     await chooseQuest('pineRegion');
     await chooseQuest('dailyPine');
     assert.ok(await value('questStates.pineRegion.claimed'));
@@ -565,8 +580,38 @@ async function run() {
       p.x = 650;
       p.y = 540;
     });
+    const readActiveSave = () => page.evaluate(() => {
+      const prefix = JianghuCharacterProgress.PREFIX;
+      return Object.keys(localStorage).filter(key => key.startsWith(prefix))
+        .map(key => JSON.parse(localStorage.getItem(key)).progress)
+        .find(save => save.playerName === playerName);
+    });
+    assert.equal((await readActiveSave()).mapId, 9, 'portal saves the arrival');
+    const beforeCache = await value('JSON.stringify(jianghuGame.snapshot())');
+    await page.evaluate(() => {
+      window.originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = () => {throw new Error('C01 cache write denied');};
+    });
+    try {
+      await tap(640, 180);
+      assert.match(await value('chestNotice'), /存檔失敗/);
+      const afterCache = await value('jianghuGame.snapshot()');
+      for (const key of ['openedChests', 'inventory', 'itemInstances', 'itemQuality', 'nextItemId', 'silver', 'forgeOre']) {
+        assert.deepEqual(afterCache[key], JSON.parse(beforeCache)[key], key);
+      }
+    } finally {
+      await page.evaluate(() => {Storage.prototype.setItem = window.originalSetItem;});
+    }
     await tap(640, 180);
     assert.equal(await value('openedChests.moonCache'), true);
+    assert.equal((await readActiveSave()).openedChests.moonCache, true);
+    await value('p.hp=0; gameOver=true;');
+    await tap(640,550);
+    const revived = await readActiveSave();
+    assert.equal(revived.mapId, 9);
+    assert.equal(revived.player.hp, revived.player.max);
+    assert.equal(revived.gameOver, false);
+    assert.equal(revived.openedChests.moonCache, true);
     const chestSilver = await value('silver');
     await tap(640, 180);
     assert.equal(await value('silver'), chestSilver, 'one-time chest cannot pay twice');
@@ -637,6 +682,15 @@ async function run() {
     assert.equal(await value('silver'),beforeFrostClaim+frostReward);
     await chooseQuest('frostRegion',900);
     assert.equal(await value('silver'),beforeFrostClaim+frostReward);
+    assert.equal(await value('questNotice'),'玄月秘聞｜Lv.22–25');
+    assert.equal(await value('Boolean(questStates.moonRegion)'),false,'next commission waits for acceptance');
+    assert.ok(await value('questRows().slice(questPage*3,questPage*3+3).some(q=>q.id==="moonRegion")'));
+    await chooseQuest('moonRegion');
+    assert.equal(await value('questStates.moonRegion.progress'),0);
+    await chooseQuest('moonRegion',900);
+    assert.equal(await value('activeQuestRoute().destination'),9);
+    await tap(780,145);
+    assert.equal(await value('questNPC'),'traveler');
     await tap(965,140);
     await returnToSlots();
     await page.getByRole('button', {name: '建立角色', exact: true}).first().tap();
@@ -813,6 +867,37 @@ async function run() {
       assert.equal((await commission()).finished, true);
       assert.equal((await commission()).rewardId, reward);
       assert.ok(await value('!firstCommissionVisible()'));
+
+      const martial = {
+        '劍俠': {key: 'yude', row: 260},
+        '遊俠': {key: 'rapid', row: 350},
+        '武者': {key: 'sweep', row: 320}
+      }[job];
+      await value('gainExp(expNeed()-exp)');
+      const earnedPoints = await value('martialPoints');
+      const proficiency = () => page.evaluate(key => martialGrowth[key].proficiency, martial.key);
+      await tap(1210,57);
+      await tap(1022,57);
+      assert.equal(await value('martialTab'), await value('jobProfile().tab'));
+      await tap(550,545);
+      assert.equal(await value('martialPoints'),earnedPoints,'former test button cannot grant points');
+      if (job !== '劍俠') {
+        await tap(770,martial.row);
+        assert.equal(await value('martialPoints'),earnedPoints-1,'class skill uses one earned point');
+      }
+      const beforeHit = await proficiency();
+      await tap(870,martial.row);
+      assert.equal(await proficiency(),beforeHit,'former test button cannot grant proficiency');
+      await tap(1022,57);
+      await value(`enterHuntingMap(6); enemies=[makeHuntingEnemy('raider',p.x+110,p.y,10)];
+        enemies[0].down=10; enemies[0].hp=enemies[0].max=1000;`);
+      await tap(1030,450);
+      await page.waitForFunction(key=>martialGrowth[key].proficiency>0,martial.key);
+      const afterHit = await proficiency();
+      assert.ok(afterHit>beforeHit,'active class skill earns proficiency on hit');
+      await reloadCharacter(name);
+      assert.equal(await proficiency(),afterHit);
+      assert.ok(await page.evaluate(key=>isLearnedMartial(key),martial.key));
       await returnToSlots();
       if (job === '劍俠') {
         const remove = page.getByRole('article').filter({hasText: name}).getByRole('button', {name:'刪除角色'});

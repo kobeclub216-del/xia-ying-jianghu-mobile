@@ -994,15 +994,17 @@ function drawWorldMap(route){
  const {quest,destination,next}=route||{next:firstCommissionNextMap()};
  const extraHint=destination===3?'':route?questRemainingObjectives(quest):firstCommissionTrainingHint();
  const companion=route&&surveyQuestCatalog.find(q=>q.requires===quest.id&&!questStates[q.id]?.claimed);
- const dailyHints=route?relatedDailyHints(quest):[];
+ const hints=route?relatedDailyHints(quest):[];
  if(companion){
   const state=questStates[companion.id];
   const status=!state?'找秦遠接取':questReady(companion,state)?'可回報':questProgressLabel(companion,state);
-  dailyHints.push(companion.title+'　'+status+'｜'+questRewards[companion.id].exp+' EXP');
+  hints.push(companion.title+'　'+status+'｜'+questRewards[companion.id].exp+' EXP');
  }
- const dailyY=extraHint?614:600;
+ const freeSlots=BAG_CAPACITY-inventory.length;
+ if(quest?.map>=8&&freeSlots<=5)hints.push('背包剩 '+freeSlots+' 格｜回村找沈掌櫃出售未裝備物品');
+ const hintY=extraHint?614:600;
  ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
- const panelBottom=dailyHints.length?dailyY+22*(dailyHints.length-1)+16:extraHint?602:590;
+ const panelBottom=hints.length?hintY+22*(hints.length-1)+16:extraHint?602:590;
  hudPanel(280,120,720,panelBottom-120,true);
  ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);
  ctx.font='bold 20px sans-serif';ctx.fillText(mapQuestReturn?.npc?'返回委託':'任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);
@@ -1030,9 +1032,9 @@ function drawWorldMap(route){
   ctx.fillStyle='#f4ddb0';
   ctx.fillText(extraHint,310,586,660);
  }
- if(dailyHints.length){
+ if(hints.length){
   ctx.fillStyle='#c2dece';
-  dailyHints.forEach((hint,i)=>ctx.fillText(hint,310,dailyY+i*22,660));
+  hints.forEach((hint,i)=>ctx.fillText(hint,310,hintY+i*22,660));
  }
  ctx.restore();
 }

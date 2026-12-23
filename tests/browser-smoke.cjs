@@ -644,6 +644,24 @@ async function run() {
         .find(save => save.playerName === playerName);
     });
     assert.equal((await readActiveSave()).mapId, 9, 'portal saves the arrival');
+    await page.evaluate(()=>{
+      window.qaBagFiller=[];
+      while(inventory.length<BAG_CAPACITY)qaBagFiller.push(createItem('粗製鐵劍'));
+    });
+    await tap(640,180);
+    assert.equal(await value('chestNotice'),'背包已滿');
+    assert.equal(await value('openedChests.moonCache'),undefined);
+    const bagHint = await page.evaluate(()=>{
+      const labels=[], fillText=ctx.fillText;
+      ctx.fillText=(label,x,y)=>{if(x===310&&y>=600)labels.push(label)};
+      try{
+        const quest=questCatalog.find(q=>q.id==='moonRegion');
+        drawWorldMap({quest,destination:9,progress:'0/40'});
+      }finally{ctx.fillText=fillText}
+      return labels.find(label=>label.startsWith('背包剩'));
+    });
+    assert.match(bagHint,/背包剩 0 格.*沈掌櫃/);
+    await page.evaluate(()=>{for(const id of qaBagFiller)discardItem(id)});
     const beforeCache = await value('JSON.stringify(jianghuGame.snapshot())');
     await page.evaluate(() => {
       window.originalSetItem = Storage.prototype.setItem;

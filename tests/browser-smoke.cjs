@@ -867,6 +867,37 @@ async function run() {
       assert.equal((await commission()).finished, true);
       assert.equal((await commission()).rewardId, reward);
       assert.ok(await value('!firstCommissionVisible()'));
+
+      const martial = {
+        '劍俠': {key: 'yude', row: 260},
+        '遊俠': {key: 'rapid', row: 350},
+        '武者': {key: 'sweep', row: 320}
+      }[job];
+      await value('gainExp(expNeed()-exp)');
+      const earnedPoints = await value('martialPoints');
+      const proficiency = () => page.evaluate(key => martialGrowth[key].proficiency, martial.key);
+      await tap(1210,57);
+      await tap(1022,57);
+      assert.equal(await value('martialTab'), await value('jobProfile().tab'));
+      await tap(550,545);
+      assert.equal(await value('martialPoints'),earnedPoints,'former test button cannot grant points');
+      if (job !== '劍俠') {
+        await tap(770,martial.row);
+        assert.equal(await value('martialPoints'),earnedPoints-1,'class skill uses one earned point');
+      }
+      const beforeHit = await proficiency();
+      await tap(870,martial.row);
+      assert.equal(await proficiency(),beforeHit,'former test button cannot grant proficiency');
+      await tap(1022,57);
+      await value(`enterHuntingMap(6); enemies=[makeHuntingEnemy('raider',p.x+110,p.y,10)];
+        enemies[0].down=10; enemies[0].hp=enemies[0].max=1000;`);
+      await tap(1030,450);
+      await page.waitForFunction(key=>martialGrowth[key].proficiency>0,martial.key);
+      const afterHit = await proficiency();
+      assert.ok(afterHit>beforeHit,'active class skill earns proficiency on hit');
+      await reloadCharacter(name);
+      assert.equal(await proficiency(),afterHit);
+      assert.ok(await page.evaluate(key=>isLearnedMartial(key),martial.key));
       await returnToSlots();
       if (job === '劍俠') {
         const remove = page.getByRole('article').filter({hasText: name}).getByRole('button', {name:'刪除角色'});

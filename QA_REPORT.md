@@ -225,3 +225,9 @@ Lv.13、0 EXP 到 Lv.18 共需 5,200 EXP。這版寒霧嶺可計數的普通與�
 
 - 擴充 Chromium 回歸，實際觸控向秦遠領取寒霧獎勵、開啟下一區委託、另行接取玄月並確認步行路線和返回原委託頁。Node 79 項、Chromium 觸控與 30 項存檔頁通過。
 - 自然遊玩執行 `GAME_TEST_ROUTE=shared GAME_TEST_SUPPLIES=1 GAME_TEST_POST_PINE=moon GAME_TEST_JOB=sword node tests/a4-73-natural-play.cjs`。同一路線可改用 `bow` 或 `spear`。完整自然樣本與真機仍待驗。
+
+## V4-Codex C01-4
+
+- 79 項 Node、30 項存檔頁及完整 Chromium 觸控回歸通過。在獨立三職角色上，使用既有升級規則準備點數，再用觸控習得連射與橫掃。確認舊測試按鈕的點擊位置不再改變點數或熟練度，三職技能實際命中後增加熟練度並可讀回。
+- Playwright WebKit 下載網域被雲端網路規則拒絕（403），未執行 WebKit。iPhone Safari 真機仍待驗。
+- 集中驗收可走秦遠回報寒霧→玄月秘聞→玄月古道，確認橫向工具列與缺口、右欄觸控、寶箱及 Lv.22 石碑，並在復活、背景切換、重開後核對角色進度與武學。

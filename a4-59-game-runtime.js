@@ -776,7 +776,15 @@ function shopPrice(name){if(Object.hasOwn(potionCatalog,name))return potionCatal
 const potionCatalog=Object.freeze({'金創藥':{heal:30,price:15},'回春丹':{heal:75,price:35}});
 let potions={'金創藥':3,'回春丹':0},potionCD=0;
 function restorePotions(raw){return Object.fromEntries(Object.keys(potionCatalog).map(n=>[n,Number.isSafeInteger(raw?.[n])&&raw[n]>=0?Math.min(99,raw[n]):0]))}
-function buyPotion(name){if(!Object.hasOwn(potionCatalog,name))return '商品不存在';const a=potionCatalog[name];if(potions[name]>=99)return '已達攜帶上限';if(silver<a.price)return '銀兩不足';silver-=a.price;potions[name]++;return '購買成功'}
+function buyPotion(name,quantity=1){
+ if(!Object.hasOwn(potionCatalog,name)||![1,3].includes(quantity))return '商品不存在';
+ const cost=potionCatalog[name].price*quantity;
+ if(potions[name]+quantity>99)return '已達攜帶上限';
+ if(silver<cost)return '銀兩不足';
+ silver-=cost;
+ potions[name]+=quantity;
+ return '購買成功';
+}
 function potionBlockReason(name){
   if(!Object.hasOwn(potionCatalog,name)||gameOver||win||p.hp<=0)return '目前無法使用';
   if(!potions[name])return '藥品已用完';
@@ -812,7 +820,7 @@ function drawPotionQuick(){
 function shopStock(){return [...Object.keys(potionCatalog),...Object.keys(itemData).filter(n=>itemData[n].tier===0&&(itemData[n].slot||itemData[n].type===jobProfile().type))]}
 function shopSellPrice(id){return Math.floor(shopPrice(baseName(id))/4)+qualityOf(id).atk+qualityOf(id).def}
 function canSell(id){return inventory.includes(id)&&!!itemDef(id)&&id!==equipped&&!Object.values(gear).includes(id)}
-function buyShop(name){if(Object.hasOwn(potionCatalog,name))return buyPotion(name);const cost=shopPrice(name);if(!shopStock().includes(name)||!cost)return '商品不存在';if(silver<cost)return '銀兩不足';if(!createItem(name))return '背包已滿';silver-=cost;return '購買成功'}
+function buyShop(name,quantity){if(Object.hasOwn(potionCatalog,name))return buyPotion(name,quantity);const cost=shopPrice(name);if(!shopStock().includes(name)||!cost)return '商品不存在';if(silver<cost)return '銀兩不足';if(!createItem(name))return '背包已滿';silver-=cost;return '購買成功'}
 function sellShop(id){if(!canSell(id))return '無法出售已裝備或不存在的物品';const value=shopSellPrice(id);discardItem(id);addSilver(value);return '出售成功'}
 function salvageYield(id){return itemDef(id)?.tier>=1?itemDef(id).tier+Math.floor(enhanceLevel(id)/2):0}
 function salvageItem(id){if(!canSell(id)||!salvageYield(id))return '無法分解此裝備';const n=salvageYield(id);if(forgeOre+n>999)return '強化石容量不足';discardItem(id);forgeOre+=n;return '分解成功：強化石 +'+n}
@@ -822,11 +830,11 @@ function shopRows(){if(shopMode==='salvage')return inventory.filter(id=>canSell(
 function closeShop(){shopOpen=false;shopPending=null;resetJoy()}
 function openShop(){npcDialogue=null;shopOpen=true;shopMode='buy';shopPage=0;shopPending=null;shopNotice='';resetJoy()}
 const shopActions={buy:buyShop,sell:sellShop,forge:enhanceItem,salvage:salvageItem,reforge:reforgeItem};
-function commitShopTrade(mode,id){
+function commitShopTrade(mode,id,quantity=1){
  const before={silver,forgeOre,potions:{...potions},inventory:[...inventory],equipped,gear:{...gear},
   itemInstances:{...itemInstances},itemQuality:{...itemQuality},enhancement:{...enhancement},nextItemId,
   bagSelected,bagPage,bagNotice};
- const notice=shopActions[mode](id);
+ const notice=mode==='buy'?buyShop(id,quantity):shopActions[mode](id);
  if(silver===before.silver&&forgeOre===before.forgeOre&&inventory.length===before.inventory.length)return notice;
  if(persistCurrentCharacter())return notice;
  ({silver,forgeOre,potions,inventory,equipped,gear,itemInstances,itemQuality,enhancement,nextItemId,
@@ -845,7 +853,8 @@ function shopTap(q){
   if(shopPending){
    if(q.x>=570&&q.x<=710)shopPending=null;
    else if(q.x>=760&&q.x<=950){
-    shopNotice=commitShopTrade(shopMode,shopPending);
+    const buyThree=shopMode==='buy'&&Object.hasOwn(potionCatalog,shopPending)&&q.x>=890;
+    shopNotice=commitShopTrade(shopMode,shopPending,buyThree?3:1);
     shopPending=null;
     shopPage=Math.min(shopPage,lastPage());
    }
@@ -898,7 +907,12 @@ function drawShop(){
     const price=shopMode==='buy'?'｜'+shopPrice(shopPending)+' 兩':'';
     ctx.fillText(action+baseName(shopPending)+price,280,520,720);
     ctx.fillText('取消',600,560);
-    ctx.fillText(shopMode==='salvage'?'確認分解':shopMode==='reforge'?'確認重鑄':'確認交易',800,560);
+    if(shopMode==='buy'&&Object.hasOwn(potionCatalog,shopPending)){
+      ctx.fillText('買 1 個',780,560);
+      ctx.fillText('買 3 個 '+shopPrice(shopPending)*3+' 兩',890,560,100);
+    }else{
+      ctx.fillText(shopMode==='salvage'?'確認分解':shopMode==='reforge'?'確認重鑄':'確認交易',800,560);
+    }
   }else{
     ctx.fillText(shopNotice,280,520);
     ctx.fillText('上一頁',290,560);

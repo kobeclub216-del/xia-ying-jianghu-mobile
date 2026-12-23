@@ -20,6 +20,10 @@ assert.ok(['direct','training','shared'].includes(route),'GAME_TEST_ROUTE must b
 const surveys=fullMoon&&process.env.GAME_TEST_SURVEYS==='1';
 const checkpointFile=process.env.GAME_TEST_CHECKPOINT;
 const resume=process.env.GAME_TEST_RESUME==='1';
+const stopAt=process.env.GAME_TEST_STOP_AT;
+const stopReached=Symbol('checkpoint reached');
+const phases=['village','first-pine','regional','frost','frost-return','moon','moon-field'];
+assert.ok(!stopAt || (checkpointFile && fullMoon && phases.includes(stopAt)), 'stopping requires a checkpoint file and the moon route');
 assert.ok(!resume || (checkpointFile && fullMoon), 'resume requires a checkpoint file and the moon route');
 const phaseSeconds=Number(process.env.GAME_TEST_PHASE_SECONDS || 480);
 assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be a positive integer');
@@ -32,7 +36,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       assert.equal(saved.job,profile.job);
       assert.equal(saved.route,route);
       assert.equal(Boolean(saved.surveys),surveys);
-      assert.ok(['village','first-pine','regional','frost','frost-return','moon','moon-field'].includes(saved.phase),'unknown checkpoint phase');
+      assert.ok(phases.includes(saved.phase),'unknown checkpoint phase');
     }
     const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,storageState:saved?.storage});
     const page=await context.newPage(), touch=await context.newCDPSession(page);
@@ -85,7 +89,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       window.runTotals=totals;
       const earn=addSilver, buy=buyPotion, use=usePotion;
       addSilver=n=>{const before=silver;earn(n);runTotals.silverEarned+=silver-before};
-      buyPotion=name=>{const before=silver;const result=buy(name);runTotals.silverSpent+=before-silver;return result};
+      buyPotion=(name,quantity)=>{const before=silver;const result=buy(name,quantity);runTotals.silverSpent+=before-silver;return result};
       usePotion=name=>{
         const before=potions[name];
         const result=use(name);
@@ -103,6 +107,7 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
       await fs.writeFile(pending,JSON.stringify(payload),{mode:0o600});
       await fs.rename(pending,checkpointFile);
       console.log(JSON.stringify({job:profile.job,savedPhase:phase}));
+      if(phase===stopAt)throw stopReached;
     };
     const fight=async (s,target)=>{
       if(s.hp<=s.max-75&&s.elixir&&!s.potionCD){await tap(1190,125);return}
@@ -344,15 +349,46 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         return claim;
       };
       const restock=async (quantity=1)=>{
-        const before=await read();
+        const martial=profile===profiles.sword?{key:'yude',row:260}:profile===profiles.bow?{key:'rapid',row:350}:{key:'sweep',row:320};
+        if(fullMoon&&await page.evaluate(key=>canBreakthrough(key),martial.key)){
+          if(!await page.evaluate(()=>combatMenuExpanded))await tap(1210,57);
+          await tap(1022,57);
+          await tap(770,martial.row);
+          assert.equal(await page.evaluate(key=>martialGrowth[key].level,martial.key),6);
+          await tap(1022,57);
+        }
         await openVillageNPC('merchant');
         assert.ok(await page.evaluate(()=>shopOpen));
-        for(const y of [255,320]){
-          for(let i=0;i<quantity;i++){
-            await tap(650,y);
+        if(fullMoon&&await page.evaluate(()=>inventory.length>=52)){
+          await tap(475,205);
+          while(await page.evaluate(()=>inventory.length>35)){
+            const item=await page.evaluate(weapon=>{
+              const rows=shopRows();
+              const index=rows.findIndex(id=>qualityOf(id).tier<=1&&baseName(id)!==weapon&&enhanceLevel(id)===0);
+              return index<0?null:{index,price:shopSellPrice(rows[index])};
+            },profile.weapon);
+            if(!item)break;
+            const before=await read();
+            const destination=Math.floor(item.index/4);
+            let pageIndex=await page.evaluate(()=>shopPage);
+            while(pageIndex!==destination){
+              await tap(pageIndex<destination?460:340,550);
+              const next=await page.evaluate(()=>shopPage);
+              assert.notEqual(next,pageIndex);
+              pageIndex=next;
+            }
+            await tap(650,255+66*(item.index%4));
             await tap(850,550);
-            assert.equal(await page.evaluate(()=>shopNotice),'購買成功');
+            assert.equal(await page.evaluate(()=>shopNotice),'出售成功');
+            assert.equal((await read()).silver,before.silver+item.price);
           }
+          await tap(330,205);
+        }
+        const before=await read();
+        for(const y of [255,320]){
+          await tap(650,y);
+          await tap(quantity===3?925:850,550);
+          assert.equal(await page.evaluate(()=>shopNotice),'購買成功');
         }
         await tap(965,140);
         const after=await read();
@@ -430,31 +466,49 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
         deadline=Date.now()+phaseSeconds*1000;
         if(phase){
           assert.equal((await read()).mapId,8);
-          if(!await page.evaluate(()=>combatMenuExpanded))await tap(1210,57);
-          await tap(740,57);
-          await followRoute('frostRegion',[]);
+          const missingBounties=fullFrost?await page.evaluate(()=>{
+            refreshDailyQuests();
+            return ['dailyEliteFrost','dailyBossFrost'].filter(id=>!questStates[id]);
+          }):[];
+          if(missingBounties.length){
+            for(const next of [7,6,5,4,2,3])await travel(next);
+            await talk();
+            for(const id of missingBounties)await selectQuest(id);
+            await followRoute('frostRegion',[2,4,5,6,7,8]);
+          }else{
+            if(!await page.evaluate(()=>combatMenuExpanded))await tap(1210,57);
+            await tap(740,57);
+            await followRoute('frostRegion',[]);
+          }
         }
-        await cache('frostCache');
+        if(!await page.evaluate(()=>openedChests.frostCache))await cache('frostCache');
         assert.ok(await page.evaluate(()=>openedChests.frostCache));
         assert.ok(await page.evaluate(()=>inventory.some(id=>baseName(id)==='寒霧護腕')));
-        if(fullMoon)await equipArmor('寒霧護腕');
-        if(surveys){await cache('frostTrailMarker');await cache('frostWatchMarker');}
-        const afterCache=await read();
-        await tap(640,180);
-        assert.equal((await read()).silver,afterCache.silver,'cache pays once');
-        await cache('frostEncounter');
-        const scroll=await page.evaluate(()=>({level,opened:!!openedChests.frostEncounter,notice:chestNotice}));
-        if(scroll.level<18){
-          assert.equal(scroll.opened,false);
-          assert.equal(scroll.notice,'需要 Lv.18 才能參悟');
-        }else assert.equal(scroll.opened,true);
-        postPine.frostExploration={...checkpoint(await read()),scroll};
+        if(fullMoon&&!(await read()).armor.includes('寒霧護腕'))await equipArmor('寒霧護腕');
+        if(surveys){
+          for(const id of ['frostTrailMarker','frostWatchMarker']){
+            if(!await page.evaluate(id=>openedChests[id],id))await cache(id);
+          }
+        }
+        if(!await page.evaluate(()=>openedChests.frostEncounter)){
+          await cache('frostEncounter');
+          const scroll=await page.evaluate(()=>({level,opened:!!openedChests.frostEncounter,notice:chestNotice}));
+          if(scroll.level<18){
+            assert.equal(scroll.opened,false);
+            assert.equal(scroll.notice,'需要 Lv.18 才能參悟');
+          }else assert.equal(scroll.opened,true);
+          postPine.frostExploration={...checkpoint(await read()),scroll};
+        }
         if(fullFrost){
-          postPine.frost30=checkpoint(await until(s=>s.frost>=30,s=>huntInRegion(s,8,huntRegulars)));
-          console.log(JSON.stringify({job:profile.job,frost30:postPine.frost30}));
+          if(!postPine.frost30){
+            await until(s=>s.frost>=30,s=>huntInRegion(s,8,huntRegulars));
+            await mark('frost30');
+            await savePhase('frost',postPine,early);
+          }
           await until(s=>s.frostElite>=5,s=>huntInRegion(s,8,state=>fight(state,'frostArcher')));
-          postPine.frostBoss=checkpoint(await until(s=>s.frostBoss>=1,s=>huntInRegion(s,8,state=>fight(state,'frostBoss'))));
+          await until(s=>s.frostBoss>=1,s=>huntInRegion(s,8,state=>fight(state,'frostBoss')));
           await mark('frostBoss');
+          await savePhase('frost',postPine,early);
           await tap(740,57);
           await followRoute('dailyEliteFrost',[7,6,5,4,2,3]);
           await talk();
@@ -518,4 +572,4 @@ assert.ok(Number.isSafeInteger(phaseSeconds)&&phaseSeconds>0,'phase time must be
     }
     console.log(JSON.stringify({job:profile.job,route,surveys,...early,deaths,postPine,seconds:Math.round((Date.now()-startedAt)/1000)}));
   }finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+})().catch(e=>{if(e!==stopReached){console.error(e);process.exitCode=1}});

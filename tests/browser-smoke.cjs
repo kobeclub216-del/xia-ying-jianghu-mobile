@@ -269,6 +269,23 @@ async function run() {
     assert.equal(bought.potions['回春丹'], 1);
     assert.equal(bought.silver, 0);
     await value('silver=100; forgeOre=10; enhancement[equipped]=6;');
+    await value('silver=45');
+    await tap(650,255);
+    await tap(925,550);
+    assert.equal(await value('shopNotice'),'購買成功');
+    assert.equal((await supplyState()).potions['金創藥'],4);
+    assert.equal((await supplyState()).silver,0);
+    await tap(650,320);
+    await tap(925,550);
+    assert.equal(await value('shopNotice'),'銀兩不足');
+    assert.equal((await supplyState()).potions['回春丹'],1);
+    await value('silver=100; potions["金創藥"]=98');
+    await tap(650,255);
+    await tap(925,550);
+    assert.equal(await value('shopNotice'),'已達攜帶上限');
+    assert.equal((await supplyState()).silver,100);
+    assert.equal((await supplyState()).potions['金創藥'],98);
+    await value('potions["金創藥"]=1');
     const forgeSnapshot = () => value('JSON.parse(JSON.stringify(jianghuGame.snapshot()))');
     // A rejected save must not destroy the currently equipped weapon.
     const beforeForge = await forgeSnapshot();

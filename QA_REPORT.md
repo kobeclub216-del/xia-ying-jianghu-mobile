@@ -237,3 +237,8 @@ Lv.13、0 EXP 到 Lv.18 共需 5,200 EXP。這版寒霧嶺可計數的普通與�
 - 整合版本 `384a3ed` 的 [Actions](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/actions/runs/51236365657) 及 [Pages 部署](https://github.com/kobeclub216-del/xia-ying-jianghu-mobile/actions/runs/51236363059) 已完成。[iPhone Safari 測試入口](https://kobeclub216-del.github.io/xia-ying-jianghu-mobile/a4-59-playtest.html) 為整合分支既有 Pages，雲端無法直接連至公開網域，實機待驗。
 - 額外 Chromium 667×375 橫向完整觸控回歸通過。玄月附加案例以預置狩獵與探索進度開始，觸控擊敗 Boss、向秦遠領獎，確認立即寫入、重領不重發、切角讀回仍正確。
 - 劍俠以新角自然遊玩，含共享成長委託、購藥與穿戴寒霧護腕。領赤松試鋒武器後 271 秒抵達寒霧（Lv.13／339 EXP，該段倒下 5 次），456 秒狩獵達 30/30（Lv.16／679 EXP）。完成雙懸賞且回到寒霧後，在 Lv.17／1,104 EXP、剩 116 EXP 到 Lv.18、兩種補藥均用盡時觸及寒霧段 300 秒時限。此樣本未進入玄月，遊俠與武者完整玄月自然樣本待測。接續先比較既有補給、武學與實際裝備策略，再評估是否提出調整企劃。
+
+## C02 三職自然遊玩
+
+- `GAME_TEST_JOB=sword GAME_TEST_ROUTE=shared GAME_TEST_SUPPLIES=1 GAME_TEST_POST_PINE=moon GAME_TEST_CHECKPOINT=/工作區/劍俠.json node tests/a4-73-natural-play.cjs`。另用 `bow` 或 `spear` 搭配各自檔案。重開時加 `GAME_TEST_RESUME=1`，維持相同測試網址和職業。只使用已由遊戲保存的角色；時間以執行期間累加，排除兩次程序之間的空檔。分段時限以 `GAME_TEST_PHASE_SECONDS` 設定，預設 480 秒。
+- 測試腳本的觀測器記錄實際獲得的銀兩、購藥支出、兩種回血藥的消耗與各階段裝備、武學及探索。遊戲的這兩種藥均恢復氣血；沒有可另計的內力消耗。自然樣本與預置回歸分開記錄。

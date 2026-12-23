@@ -396,6 +396,21 @@ async function run() {
     await tap(1050, 250);
     await tap(910, 460);
     await tap(910, 460);
+    const beforeDeniedReward = await value('jianghuGame.snapshot()');
+    await page.evaluate(() => {
+      window.originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = () => {throw new Error('C01 write denied');};
+    });
+    try {
+      await chooseQuest('dailyPine');
+      assert.match(await value('questNotice'), /存檔失敗/);
+      const afterDeniedReward = await value('jianghuGame.snapshot()');
+      for (const key of ['questStates', 'bountyReputation', 'inventory', 'silver', 'exp', 'level', 'forgeOre']) {
+        assert.deepEqual(afterDeniedReward[key], beforeDeniedReward[key], key);
+      }
+    } finally {
+      await page.evaluate(() => {Storage.prototype.setItem = window.originalSetItem;});
+    }
     await chooseQuest('pineRegion');
     await chooseQuest('dailyPine');
     assert.ok(await value('questStates.pineRegion.claimed'));

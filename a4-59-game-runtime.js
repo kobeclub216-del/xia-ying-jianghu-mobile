@@ -411,7 +411,7 @@ function restoreQuests(raw){const out={};for(const q of questCatalog){const a=ra
  return out}
 function acceptQuest(id,npc){refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc);if(!q||Object.prototype.hasOwnProperty.call(questStates,id))return false;if(id===firstCommissionId&&(!firstCommissionEligible||!atFirstCommissionNpc(npc)))return false;
  questStates[id]={progress:q.kind==='reputation'?Math.min(q.count,bountyReputation):0,...(q.daily?{day:bountyDay()}: {})};
- if(id===firstCommissionId&&!saveFirstCommission()){
+ if(!persistQuestState()){
   delete questStates[id];
   return false;
  }
@@ -422,7 +422,39 @@ function questProgressLabel(q,a){
  return a.progress+'/'+q.count+(q.boss?'｜Boss '+(a.bossDone?'1/1':'0/1'):'')+(q.checks?.length?'｜探索 '+q.checks.filter(id=>openedChests[id]).length+'/'+q.checks.length:'')
 }
 function questStatus(q){const a=questStates[q.id];return !a?'接取任務':q.id===firstCommissionId&&a.claimed&&!a.finished?'查看獎勵':a.claimed?'已完成':questReady(q,a)?(questNPC===q.npc?'領取獎勵':'返回交付'):questProgressLabel(q,a)}
-function claimQuest(id,npc){if(id===firstCommissionId)return claimFirstCommission(npc);refreshDailyQuests();const q=questCatalog.find(q=>q.id===id&&q.npc===npc),a=questStates[id],reward=questRewards[id];if(!q||!a||!reward||a.claimed||!questReady(q,a))return '尚未達成或已領取';if(reward.item&&!createItem(reward.item))return '背包已滿，請清出空間';a.claimed=true;if(q.daily)bountyReputation=Math.min(999999,bountyReputation+(q.target&&monsterCatalog[q.target]?.rank==='Boss'?20:q.target?10:5));if(id==='training'&&sectId)addContribution(20);addSilver(reward.silver);gainExp(reward.exp);const ore=Math.min(999-forgeOre,reward.ore||0);forgeOre+=ore;return '已領取：'+(reward.item?reward.item+'、':'')+reward.silver+'兩'+(ore?'、強化石 '+ore:'')}
+function claimQuest(id,npc){
+ if(id===firstCommissionId)return claimFirstCommission(npc);
+ refreshDailyQuests();
+ const q=questCatalog.find(q=>q.id===id&&q.npc===npc),a=questStates[id],reward=questRewards[id];
+ if(!q||!a||!reward||a.claimed||!questReady(q,a))return '尚未達成或已領取';
+ const previousId=nextItemId;
+ const item=reward.item?createItem(reward.item):null;
+ if(reward.item&&!item)return '背包已滿，請清出空間';
+ const before={bountyReputation,sectContribution,silver,exp,level,statPoints,martialPoints,forgeOre,hp:p.hp,max:p.max,fxLength:fx.length,shake};
+ questStates[id]={...a,claimed:true};
+ if(q.daily)bountyReputation=Math.min(999999,bountyReputation+(q.target&&monsterCatalog[q.target]?.rank==='Boss'?20:q.target?10:5));
+ if(id==='training'&&sectId)addContribution(20);
+ addSilver(reward.silver);
+ gainExp(reward.exp);
+ const ore=Math.min(999-forgeOre,reward.ore||0);
+ forgeOre+=ore;
+ if(!persistQuestState()){
+  questStates[id]=a;
+  ({bountyReputation,sectContribution,silver,exp,level,statPoints,martialPoints,forgeOre,shake}=before);
+  p.hp=before.hp;
+  p.max=before.max;
+  fx.length=before.fxLength;
+  if(item)undoQuestRewardItem(item,previousId);
+  return '存檔失敗，請重讀或重試';
+ }
+ return '已領取：'+(reward.item?reward.item+'、':'')+reward.silver+'兩'+(ore?'、強化石 '+ore:'');
+}
+function undoQuestRewardItem(id,previousId){
+ inventory.pop();
+ delete itemInstances[id];
+ delete itemQuality[id];
+ nextItemId=previousId;
+}
 function npcQuestMarker(id){refreshDailyQuests();const rows=questCatalog.filter(q=>q.npc===id&&(q.id!==firstCommissionId||firstCommissionVisible()));return rows.some(q=>questReady(q,questStates[q.id])&&!questStates[q.id]?.claimed)?'可交付':rows.some(q=>!questStates[q.id])?'有任務':''}
 function firstCommissionVisible(){
  const a=questStates[firstCommissionId];
@@ -431,7 +463,7 @@ function firstCommissionVisible(){
 function atFirstCommissionNpc(npc){
  return npc===firstCommission.npc&&questOpen&&questNPC===npc&&mapId===3&&p.hp>0&&!gameOver;
 }
-function saveFirstCommission(){
+function persistQuestState(){
  return window.gameHome?.persist()===true;
 }
 function claimFirstCommission(npc){
@@ -445,11 +477,8 @@ function claimFirstCommission(npc){
  const id=createItem(name,{tier:1,atk:0,def:0,special:null});
  if(!id)return '無法建立獎勵，請重試';
  questStates[firstCommissionId]={...a,claimed:true,rewardId:id,finished:false};
- if(!saveFirstCommission()){
-  inventory.pop();
-  delete itemInstances[id];
-  delete itemQuality[id];
-  nextItemId=previousId;
+ if(!persistQuestState()){
+  undoQuestRewardItem(id,previousId);
   questStates[firstCommissionId]=a;
   return '存檔失敗，請重讀或重試';
  }
@@ -501,7 +530,7 @@ function finishFirstCommission(equip=false){
   equipWeapon(a.rewardId);
  }
  questStates[firstCommissionId]={...a,finished:true};
- if(!saveFirstCommission()){
+ if(!persistQuestState()){
   questStates[firstCommissionId]=a;
   equipped=previous;
   bagNotice=questNotice='存檔失敗，請重讀或重試';
@@ -998,7 +1027,7 @@ let groundDrops=[];
 function queueDrop(drop){groundDrops.push(drop)}
 function pickupGroundDrops(){for(const drop of groundDrops){if(drop.picked||dist(p,drop)>=55)continue;const acquired=createItem(drop.name,drop.quality);if(!acquired){bagNotice='背包已滿，請卸下並丟棄不需要的裝備';continue}drop.picked=true;questEvent('collect','equipment',mapId);score+=25;fx.push({x:p.x,y:p.y,t:.8,max:.8,pick:true,name:drop.name})}groundDrops=groundDrops.filter(d=>!d.picked)}
 function damageEnemy(e,dmg,kb,down){if(e.hp<=0||e.returning)return;if(isHuntingMap(mapId))e.alert=true;const profile=monsterProfile(e);dmg=Math.max(1,combatCrit(dmg)-profile.defense);const actual=Math.min(e.hp,dmg);e.hp-=dmg;const heal=Math.floor(actual*specialTotal('leech')/100);if(heal>0&&p.hp>0)p.hp=Math.min(p.max,p.hp+heal);e.hit=.11;e.down=Math.max(e.down,down);e.x+=kb;keepOnRoad(e,e.boss?52:43,55,1225);impact(e.x,e.y);fx.push({x:e.x,y:e.y-55,t:.7,max:.7,damage:true,value:dmg});if(e.hp<=0){if(isHuntingMap(mapId))e.respawn=e.boss?120:12;const oldOre=forgeOre;if(awardOre(profile.rank))fx.push({x:e.x,y:e.y-70,t:1,max:1,message:'強化石 +'+(forgeOre-oldOre),ore:true});trialKill(e.monsterId,mapId);const firstProgress=questStates[firstCommissionId]?.progress;questEvent('kill',e.monsterId,mapId);score+=profile.score;addSilver(Math.max(1,Math.floor(profile.exp/2)));gainExp(profile.exp);fx.push({x:e.x,y:e.y,t:.6,max:.6,death:true});if(e.monsterId==='rarePine'||e.monsterId==='rareCliff'){queueDrop(rareLoot(e))}else if(e.monsterId==='fieldBoss'){queueDrop(makeFieldBossLoot(e))}else if(e.monsterId==='frostBoss'||e.monsterId==='moonBoss'){const name=(e.monsterId==='frostBoss'?frostWeapons:moonWeapons)[playerJob];if(Math.random()<(e.monsterId==='moonBoss'?.08:.12))queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:3,def:0},boss:false,picked:false})}else if(e.monsterId==='cliffBoss'){if(Math.random()<.18)queueDrop({x:e.x,y:e.y,name:cliffWeapons[playerJob],quality:{tier:4,atk:2,def:0},boss:false,picked:false})}else if(e.boss){bossDefeated=true;loot=makeNamedLoot(e,true)}else if(mapId>=6&&mapId<=9&&Math.random()<(mapId===9?.008:mapId===8?.015:.035)){const name=regionalDrop(mapId);queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:0,def:1},boss:false,picked:false})}else if(Math.random()<profile.dropRate)queueDrop(makeNamedLoot(e,false));
- if(questStates[firstCommissionId]?.progress!==firstProgress)saveFirstCommission();
+ if(questStates[firstCommissionId]?.progress!==firstProgress)persistQuestState();
  }}
 function shootBow(){p.attT=.42;rangerRapid=false;combo=0;comboT=0;let targets=enemies.filter(e=>e.hp>0),target=null,best=9999;targets.forEach(e=>{let dx=e.x-p.x;if(dx*p.face>-20){let d=dist(p,e);if(d<best&&d<650){best=d;target=e}}});let dx=p.face,dy=0;if(target){dx=target.x-p.x;dy=target.y-p.y;let d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;p.face=dx>=0?1:-1}rangerShotFace=p.face;projectiles.push({x:p.x+p.face*32,y:p.y-8,dx,dy,speed:720,life:1.05,dmg:9+atkBonus()+levelAtk()+agiAtk()});fx.push({x:p.x+35*p.face,y:p.y-8,t:.18,max:.18,bow:true})}
 function spearAttack(){p.attT=.48;spearmanSweep=false;spearmanAttackFace=p.face;combo=0;comboT=0;fx.push({x:p.x,y:p.y,t:.35,max:.35,spear:true,face:p.face});let dmg=15+atkBonus()+levelAtk()+spearStatAtk();enemies.forEach(e=>{let front=(e.x-p.x)*p.face;if(e.hp>0&&front>-20&&front<190&&Math.abs(e.y-p.y)<95)damageEnemy(e,dmg,p.face*48,.25)})}

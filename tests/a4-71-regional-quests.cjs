@@ -5,6 +5,8 @@ const slice=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert(i>=0&
 const ctx=vm.createContext({});
 vm.runInContext(slice('const monsterCatalog=','function monsterProfile(')+slice('const regionalQuestCatalog=','function openQuests(')+`
 let openedChests={},forgeOre=0,silver=0,exp=0,sectId=null,full=false;
+let nextItemId=1,sectContribution=0,level=1,statPoints=0,martialPoints=0,shake=0,fx=[],p={hp:100,max:100};
+const window={gameHome:{persist:()=>true}};
 function createItem(){return !full} function addSilver(n){silver+=n} function gainExp(n){exp+=n} function addContribution(){}
 `,ctx);
 let passed=0;

@@ -851,9 +851,10 @@ function shopTap(q){
  if(q.y>=530&&q.y<=580){
   const lastPage=()=>Math.max(0,Math.ceil(shopRows().length/4)-1);
   if(shopPending){
+   const buyingMedicine=shopMode==='buy'&&Object.hasOwn(potionCatalog,shopPending);
    if(q.x>=570&&q.x<=710)shopPending=null;
-   else if(q.x>=760&&q.x<=950){
-    const buyThree=shopMode==='buy'&&Object.hasOwn(potionCatalog,shopPending)&&q.x>=890;
+   else if(q.x>=760&&q.x<=(buyingMedicine?1000:950)){
+    const buyThree=buyingMedicine&&q.x>=890;
     shopNotice=commitShopTrade(shopMode,shopPending,buyThree?3:1);
     shopPending=null;
     shopPage=Math.min(shopPage,lastPage());

@@ -271,7 +271,7 @@ async function run() {
     await value('silver=100; forgeOre=10; enhancement[equipped]=6;');
     await value('silver=45');
     await tap(650,255);
-    await tap(925,550);
+    await tap(980,550);
     assert.equal(await value('shopNotice'),'購買成功');
     assert.equal((await supplyState()).potions['金創藥'],4);
     assert.equal((await supplyState()).silver,0);

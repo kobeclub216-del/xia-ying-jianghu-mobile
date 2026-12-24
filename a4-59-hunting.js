@@ -1,5 +1,4 @@
 // Field hunting uses the normal combat loop. Session state intentionally stays out of saves.
-const automaticLootTier = 2;
 const huntRadii = [280, 460, 700];
 const huntHealthThresholds = [35, 50, 65];
 const huntPickupModes = ['全部一般裝備', '只撿良品與精品', '不拾取', '只撿精品'];
@@ -35,11 +34,6 @@ function restoreHuntSettings(raw){
 function ordinaryHuntTarget(enemy){
  const rank=monsterCatalog[enemy.monsterId]?.rank;
  return (rank==='普通'||rank==='精英')&&rareBase(enemy.monsterId)===enemy.monsterId;
-}
-function automaticGearAllowed(name,quality){
- const item=itemData[name];
- return Boolean(item&&item.tier<=automaticLootTier&&quality?.tier===item.tier&&
-  equipmentFamilies.some(family=>family[item.tier]===name));
 }
 function autoHuntContains(point){
  return point.x>=huntBounds.left&&point.x<=huntBounds.right&&point.y>=huntBounds.top&&

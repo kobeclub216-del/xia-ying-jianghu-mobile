@@ -12,7 +12,7 @@ const fieldChallenges=Object.freeze({
  8:{title:'寒霧刀陣',minLevel:18,wave:['frostBlade','frostArcher','moonGuard'],boss:'frostBoss',
   reserve:'frostArcher',exp:440,silver:220,ore:5,chance:.12,weapons:frostWeapons},
  9:{title:'玄月破陣',minLevel:22,wave:['moonGuard','frostArcher','moonCaptain'],boss:'moonBoss',
-  reserve:'frostArcher',exp:600,silver:300,ore:6,chance:.08,weapons:trialMoonWeapons}
+  reserve:'frostArcher',exp:600,silver:300,ore:6,chance:.08,source:'moon-challenge',weapons:trialMoonWeapons}
 });
 let challengePanel=false;
 let challengeRun=null;
@@ -77,7 +77,7 @@ function claimFieldChallenge(){
  if(run?.phase!=='result')return false;
  const {config,reward}=run;
  const previousId=nextItemId;
- const item=reward?createItem(reward):null;
+ const item=reward?createItem(reward,undefined,config.source):null;
  if(reward&&!item){challengeNotice='背包已滿，請先清出空間';return false;}
  const before={exp,level,statPoints,martialPoints,silver,forgeOre,hp:p.hp,max:p.max,shake,length:fx.length};
  gainExp(config.exp);addSilver(config.silver);

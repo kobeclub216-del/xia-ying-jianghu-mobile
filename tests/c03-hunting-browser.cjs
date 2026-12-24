@@ -31,6 +31,10 @@ async function run(){
      await page.touchscreen.tap(box.x+x*box.width/1280,box.y+y*box.height/720);
     };
     const check=expression=>page.evaluate(expression);
+    assert.equal(await check(`Object.keys(rewardRestrictions).every(name=>!createItem(name,
+     {tier:itemData[name].tier,atk:0,def:0},'online')&&!createItem(name,
+     {tier:itemData[name].tier,atk:0,def:0},'offline')&&!createItem(name))`),true);
+
     await page.evaluate(()=>{
      enterHuntingMap(6);
      p.x=250;p.y=420;

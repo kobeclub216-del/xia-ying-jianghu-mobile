@@ -74,7 +74,7 @@ function settleOfflineHunt(now=Date.now()){
  const growth=before.skill?{...martialGrowth[before.skill]}:null;
  const priorYude=swordPath.yude;
  const items=[];
- for(const name of reward.items)items.push(createItem(name,{tier:itemData[name].tier,atk:0,def:0,special:null}));
+ for(const name of reward.items)items.push(createItem(name,{tier:itemData[name].tier,atk:0,def:0,special:null},'offline'));
  const first=Math.min(reward.kills,potions['金創藥']);
  potions['金創藥']-=first;
  potions['回春丹']-=reward.kills-first;

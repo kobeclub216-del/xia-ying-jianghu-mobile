@@ -26,7 +26,7 @@
    if(ready||loading)return;
    loading=true;
    try{
-     for(const path of ['a4-59-run-animation.js','a4-59-game-runtime.js','a4-59-hunting.js','a4-59-challenges.js','a4-59-offline.js','character-slots.js','character-progress.js','character-game-bridge.js','a4-59-home.js'])await loadScript(path);
+     for(const path of ['a4-59-run-animation.js','a4-59-game-runtime.js','a4-59-rewards.js','a4-59-hunting.js','a4-59-challenges.js','a4-59-offline.js','character-slots.js','character-progress.js','character-game-bridge.js','a4-59-home.js'])await loadScript(path);
      ready=true;warning.hidden=true;
      const target=pending;pending=null;
      if(target)document.getElementById(target).click();

@@ -51,15 +51,54 @@ async function run(){
      const goods=inventory.filter(id=>!before.has(id));
      const spent=Object.entries(medicine).reduce((s,[name,count])=>s+(count-potions[name])*potionCatalog[name].price,0);
      const offlineCost=Math.min(offline.kills,medicine['金創藥'])*15+Math.max(0,offline.kills-medicine['金創藥'])*35;
-     return {online:lastHunt,spent,level,skill:{...martialGrowth[key]},tiers:goods.map(id=>itemData[baseName(id)].tier),
-      saleValue:goods.reduce((sum,id)=>sum+shopSellPrice(id),0),
-      offline:{...offline,cost:offlineCost,secondsPerKill:offlineSeconds},counts:{maps:Object.keys(worldMaps).length,quests:questCatalog.length,
-       npcs:villageNPCs.length,monsterProfiles:Object.keys(monsterCatalog).length,bosses:Object.values(monsterCatalog).filter(m=>m.rank==='Boss').length,
+     const online={...lastHunt,spent,level,mastery:{...martialGrowth[key]},tiers:goods.map(id=>itemData[baseName(id)].tier),
+      saleValue:goods.reduce((sum,id)=>sum+shopSellPrice(id),0)};
+     seed=202604;
+     level=28;exp=0;p.max=430;p.hp=p.max;potionCD=0;
+     martialGrowth[key].proficiency=0;
+     potions={...medicine};
+     enterHuntingMap(10);
+     realmDifficulty=0;
+     if(!startFieldChallenge())throw Error('manual fixture failed to enter the realm');
+     const limit=150*30;
+     let frame=0;
+     for(;frame<limit&&challengeRun?.phase!=='result'&&!gameOver;frame++){
+      if(p.hp<p.max*.55&&potionCD===0)usePotion('回春丹');
+      const run=challengeRun;
+      const target=enemies.filter(enemy=>enemy.hp>0&&(!run.shield||!enemy.boss))
+       .sort((a,b)=>dist(p,a)-dist(p,b))[0];
+      const warning=run.ring&&dist(p,run.ring)<run.config.ringRadius+30?run.ring:
+       target?.warn>0&&dist(p,target)<enemyHeavyRadius(target)+30?target:null;
+      joy.dx=joy.dy=0;
+      if(warning){
+       joy.dx=p.x>=warning.x?1:-1;
+       if(p.x>1020)joy.dx=-1;
+       if(p.x<240)joy.dx=1;
+       if(warning.seconds!==undefined&&warning.seconds<.35)dodge();
+      }else if(target){
+       const distance=dist(p,target);
+       const reach=playerJob==='遊俠'?360:playerJob==='武者'?145:80;
+       p.face=target.x>=p.x?1:-1;
+       if(distance>reach){
+        joy.dx=(target.x-p.x)/distance;
+        joy.dy=(target.y-p.y)/distance;
+       }else if(p.attT<=0&&p.dodgeT<=0){
+        skill();
+        if(p.attT<=0)attack();
+       }
+      }
+      update(1/30);
+     }
+     const manual={seconds:Math.round(frame/30),status:gameOver?'倒下':challengeRun?.phase==='result'?'通關':'逾時',
+      hp:Math.round(p.hp),potions:medicine['回春丹']-potions['回春丹'],proficiency:martialGrowth[key].proficiency};
+     return {online,manual,offline:{...offline,cost:offlineCost,secondsPerKill:offlineSeconds},
+      counts:{maps:Object.keys(worldMaps).length,quests:questCatalog.length,npcs:villageNPCs.length,
+       monsterProfiles:Object.keys(monsterCatalog).length,bosses:Object.values(monsterCatalog).filter(m=>m.rank==='Boss').length,
        gear:Object.keys(itemData).length}};
     }finally{Math.random=originalRandom;}
    });
    assert.ok(result.online.kills>0&&result.online.seconds>0);
-   assert.ok(result.tiers.every(tier=>tier===2));
+   assert.ok(result.online.tiers.every(tier=>tier===2));
    assert.ok(result.offline.kills<=36);
    console.log(JSON.stringify({job,...result}));
    await context.close();

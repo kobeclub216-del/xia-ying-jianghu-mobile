@@ -42,7 +42,7 @@ jobs:
               cat "$RUNNER_TEMP/jianghu-browser-test.log"
             else
               cat "$RUNNER_TEMP/jianghu-browser-test.log"
-              failure=$(grep -m 1 -E 'AssertionError|TimeoutError|TypeError|Error:' "$RUNNER_TEMP/jianghu-browser-test.log" || true)
+              failure=$(tail -22 "$RUNNER_TEMP/jianghu-browser-test.log" | tr '\n' ' ' | cut -c1-1800)
               echo "::error::$test failed. $failure"
               echo "::endgroup::"
               exit 1

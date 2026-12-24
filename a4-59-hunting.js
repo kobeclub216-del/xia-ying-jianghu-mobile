@@ -52,7 +52,7 @@ function stopAutoHunt(reason){
  huntNotice=reason;
 }
 function startAutoHunt(){
- if(!isHuntingMap(mapId)||huntModalOpen()||p.hp<=0||document.hidden)return false;
+ if(!isHuntingMap(mapId)||challengeRun||challengePanel||huntModalOpen()||p.hp<=0||document.hidden)return false;
  if(p.x<huntBounds.left||p.x>huntBounds.right){
   huntNotice='請離開傳送口，再開始狩獵';
   return false;
@@ -138,6 +138,7 @@ function huntButtonHit(point){
  return point.x>=394&&point.x<=548&&point.y>=30&&point.y<=78;
 }
 function huntTouch(point){
+ if(challengeRun||challengePanel)return false;
  if(huntSession){
   stopAutoHunt('已切回手動');
   return huntButtonHit(point);
@@ -162,7 +163,7 @@ function huntTouch(point){
  return true;
 }
 function drawHuntPanel(){
- if(!isHuntingMap(mapId)||huntModalOpen())return;
+ if(!isHuntingMap(mapId)||challengeRun||challengePanel||huntModalOpen())return;
  ctx.save();
  ctx.textAlign='center';
  ctx.fillStyle='#fff1d6';
@@ -181,7 +182,7 @@ function drawHuntPanel(){
    ctx.fillStyle='#fff1d6';ctx.fillText(label,638,y+34,540);
   }
   ctx.fillStyle='#f4ddb0';
-  ctx.fillText(huntNotice||'狩獵停止後可手動拾取稀有物品',640,524,565);
+  ctx.fillText(huntNotice||'只拾取一般裝備，探索與頭目保留手動',640,524,565);
  }
  ctx.restore();
 }

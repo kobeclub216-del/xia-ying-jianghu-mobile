@@ -4,7 +4,9 @@ const rewardRestrictions=Object.freeze({
  '月脈斷星劍':{kind:'equipment',source:'moon-challenge'},
  '月脈逐星弓':{kind:'equipment',source:'moon-challenge'},
  '月脈破辰槍':{kind:'equipment',source:'moon-challenge'},
- '落星玄符':{kind:'equipment',source:'pass-warden'}
+ '落星玄符':{kind:'equipment',source:'pass-warden'},
+ '霜印佩':{kind:'equipment',source:'frost-realm'},
+ '秘境玄衣':{kind:'equipment',source:'frost-realm'}
 });
 function rewardAllowed(name,kind,source){
  const rule=Object.hasOwn(rewardRestrictions,name)?rewardRestrictions[name]:null;

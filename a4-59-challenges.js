@@ -24,34 +24,49 @@ function challengePrize(config,job,random=Math.random){
 function challengeButtonHit(point){
  return point.x>=1010&&point.x<=1155&&point.y>=168&&point.y<=214;
 }
+function selectedChallenge(){
+ return isRealmMap()?realmDifficulties[realmDifficulty]:fieldChallenges[mapId];
+}
+function spawnChallengeWave(config,index){
+ const ids=config.waves?.[index]||config.wave;
+ return ids.map((id,i)=>makeHuntingEnemy(id,515+170*i,300+75*(i%2),config.minLevel+1));
+}
 function startFieldChallenge(){
- const config=fieldChallenges[mapId];
+ const config=selectedChallenge();
  if(!config||offlineRecord||challengeRun||huntSession||huntModalOpen()||huntPanel||p.hp<=0||document.hidden)return false;
+ if(config.seals&&!realmUnlocked()){challengeNotice='請先回報落星防線';return false;}
  if(level<config.minLevel){challengeNotice='需要 Lv.'+config.minLevel;return false;}
  clearHuntAttacks();
- challengeRun={config,phase:'wave',reserve:false,reward:null,field:{
+ challengeRun={config,phase:'wave',waveIndex:0,reserve:false,reward:null,field:{
   x:p.x,y:p.y,enemies,groundDrops,loot,bossSpawned,bossDefeated
  }};
  challengePanel=false;
  challengeNotice='';
  p.x=260;p.y=410;p.attT=p.dodgeT=0;
  classDodgeMove=null;wolfDash=null;projectiles=[];fx=[];groundDrops=[];loot=null;
- enemies=config.wave.map((id,index)=>makeHuntingEnemy(id,515+170*index,300+75*(index%2),config.minLevel+1));
+ enemies=spawnChallengeWave(config,0);
  return true;
 }
-function advanceFieldChallenge(){
+function advanceFieldChallenge(dt=0){
  const run=challengeRun;
  if(!run||p.hp<=0||run.phase==='result')return;
  const config=run.config;
  if(run.phase==='boss'){
   const boss=enemies.find(enemy=>enemy.boss);
-  if(!run.reserve&&boss?.hp>0&&bossPhase(boss)>=2){
+  if(config.seals&&boss?.hp>0)updateRealmBoss(run,boss,dt);
+  else if(!config.seals&&!run.reserve&&boss?.hp>0&&bossPhase(boss)>=2){
    run.reserve=true;
    enemies.push(makeHuntingEnemy(config.reserve,950,470,config.minLevel+1));
   }
  }
- if(enemies.some(enemy=>enemy.hp>0))return;
+ if(p.hp<=0||enemies.some(enemy=>enemy.hp>0))return;
  if(run.phase==='wave'){
+  if(run.waveIndex+1<(config.waves?.length||1)){
+   enemies=spawnChallengeWave(config,++run.waveIndex);
+   projectiles=[];rapidBurst=null;finishRapidCast();
+   fx.push({x:W/2,y:170,t:1.25,max:1.25,map:true,name:'第二波｜霜印援軍'});
+   return;
+  }
   run.phase='boss';
   enemies=[makeHuntingEnemy(config.boss,875,370,config.minLevel+2)];
   projectiles=[];rapidBurst=null;finishRapidCast();
@@ -106,26 +121,31 @@ function challengeTouch(point){
   return true;
  }
  if(challengePanel){
+  if(isRealmMap()&&point.y>=339&&point.y<=391&&point.x>=400&&point.x<=885){
+   realmDifficulty=point.x<645?0:1;
+   challengeNotice='';
+   return true;
+  }
   if(point.y>=400&&point.y<=468){
    if(point.x>=350&&point.x<=590)challengePanel=false;
    if(point.x>=610&&point.x<=925)startFieldChallenge();
   }
   return true;
  }
- if(!fieldChallenges[mapId]||huntModalOpen()||huntPanel||!challengeButtonHit(point))return false;
+ if(!selectedChallenge()||huntModalOpen()||huntPanel||!challengeButtonHit(point))return false;
  if(challengeRun){leaveFieldChallenge('已離開挑戰');return true;}
  challengeNotice='';challengePanel=true;resetJoy();
  return true;
 }
 function drawFieldChallenge(){
- const config=fieldChallenges[mapId];
+ const config=challengeRun?.config||selectedChallenge();
  if(!config||huntModalOpen()||huntPanel||huntSession)return;
  ctx.save();
  ctx.textAlign='center';ctx.font='bold 18px sans-serif';
  hudPanel(1010,168,145,46,Boolean(challengeRun));
- ctx.fillStyle='#fff1d6';ctx.fillText(challengeRun?'離開挑戰':'進階挑戰',1082,197,130);
+ ctx.fillStyle='#fff1d6';ctx.fillText(challengeRun?'離開挑戰':config.seals?'江湖秘境':'進階挑戰',1082,197,130);
  if(challengeRun&&challengeRun.phase!=='result'){
-  ctx.fillText(config.title+'｜'+(challengeRun.phase==='wave'?'前哨戰':'首領戰'),1035,247,310);
+  ctx.fillText(config.title+'｜'+(challengeRun.phase==='wave'?(config.seals?'第'+(challengeRun.waveIndex+1)+'波':'前哨戰'):challengeRun.shield?'擊破霜印護衛':'首領戰'),1035,247,310);
  }
  if(challengePanel||challengeRun?.phase==='result'){
   const result=challengeRun?.phase==='result';
@@ -134,8 +154,15 @@ function drawFieldChallenge(){
   ctx.fillStyle='#fff1d6';ctx.font='bold 28px sans-serif';
   ctx.fillText(config.title+(result?'｜挑戰完成':'｜手動挑戰'),645,193,620);
   ctx.font='bold 20px sans-serif';
-  ctx.fillText(result?'EXP '+config.exp+'｜銀兩 '+config.silver+'｜強化石 '+config.ore:'Lv.'+config.minLevel+'｜前哨精英、首領與第二階段援兵',645,256,620);
+  ctx.fillText(result?'EXP '+config.exp+'｜銀兩 '+config.silver+'｜強化石 '+config.ore:'建議 Lv.'+config.minLevel+(config.seals?'｜兩波伏兵、霜印護衛與範圍攻擊':'｜前哨精英、首領與第二階段援兵'),645,256,620);
   ctx.fillText(result?(challengeRun.reward?'稀有戰利品：'+challengeRun.reward:'本次一般結算'):'稀有裝備機率 '+Math.round(config.chance*100)+'%｜可使用自己的裝備及補給',645,309,620);
+  if(!result&&config.seals){
+   for(const [index,label] of ['尋幽','險境'].entries()){
+    const x=400+index*245;
+    hudPanel(x,340,240,48,index===realmDifficulty);
+    ctx.fillStyle='#fff1d6';ctx.fillText(label,x+120,370);
+   }
+  }
   const controls=result?[[350,175,'整理背包'],[540,290,'領取獎勵'],[844,124,'放棄']]:
    [[350,240,'返回'],[610,315,'開始挑戰']];
   for(const [x,width,label] of controls){

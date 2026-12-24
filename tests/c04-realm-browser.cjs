@@ -60,6 +60,7 @@ async function run(){
      await defeat(i);
      await page.waitForFunction(([wave,index])=>challengeRun.phase!=='wave'||challengeRun.waveIndex!==wave||enemies[index]?.hp<=0,[wave,i]);
     }
+    await page.waitForFunction(wave=>challengeRun.phase==='boss'||challengeRun.waveIndex>wave,wave);
    }
    assert.equal(await check('challengeRun.phase'),'boss');
    await check('enemies[0].down=120;damageEnemy(enemies[0],10000,0,0);');

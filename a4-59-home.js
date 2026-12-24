@@ -8,7 +8,7 @@ const slots=JianghuCharacterSlots.createStore(localStorage);
 const progress=JianghuCharacterProgress.createProgressStore(localStorage,p=>JianghuA459Bridge.validateProgress(p,game));
 const bridge=JianghuA459Bridge.createBridge({game,slots,progress});
 function warn(s){byId('saveWarning').textContent=s;byId('saveWarning').hidden=!s}
-function persist(){if(active===null)return false;try{const c=slots.read().slots[active];if(!c)throw Error('角色已被移除，停止寫入');const p=game.snapshot();if(!bridge.validateProgress(p)||p.playerName!==c.name||p.playerJob!==c.job)throw Error('角色資料不一致，停止寫入');expected=progress.save(c.id,p,expected);warn('');return true}catch(e){warn(e.message);return false}}
+function persist(){if(active===null)return false;try{const c=slots.read().slots[active];if(!c)throw Error('角色已被移除，停止寫入');const p=game.snapshot();if(!bridge.validateProgress(p)||p.playerName!==c.name||p.playerJob!==c.job)throw Error('角色資料不一致，停止寫入');expected=progress.save(c.id,p,expected);warn('');return true}catch(e){game.pauseHunting?.('存檔失敗，狩獵停止');warn(e.message);return false}}
 function enter(){startA459GameAssets();home.hidden=true;creator.hidden=true;panel.hidden=true;byId('wrap').hidden=false;returnButton.hidden=true;playing=true;if(!renderStarted){renderStarted=true;game.startRendering()}}
 function openDialog(title,message,confirm,callback){dialogAction=callback;byId('dialogTitle').textContent=title;byId('dialogMessage').textContent=message;byId('dialogMessage').hidden=!message;byId('audioSettings').hidden=true;byId('dialogConfirm').hidden=!confirm;byId('dialogConfirm').textContent=confirm||'';byId('homeDialog').showModal()}
 byId('homeDialog').addEventListener('close',()=>{if(byId('homeDialog').returnValue==='confirm')dialogAction?.();dialogAction=null});
@@ -229,6 +229,7 @@ function note(t){byId('a459Notice').textContent=t}
 function openSlots(){try{slots.read();panel.hidden=false;home.hidden=true;creator.hidden=true;render()}catch(e){warn(e.message)}}
 function returnToSelection(){
  if(!playing||active===null)return;
+ game.pauseHunting?.('已返回選角');
  if(!persist()){alert('角色進度儲存失敗，已取消返回角色選擇。請先處理存檔問題。');return}
  playing=false;active=null;expected=null;pending=null;
  byId('wrap').hidden=true;returnButton.hidden=true;
@@ -247,7 +248,7 @@ byId('homeSettings').onclick=()=>{byId('dialogTitle').textContent='遊戲設定'
 const volume=byId('homeVolume'),sound=byId('homeSound');let a;try{a=JSON.parse(localStorage.getItem(audioKey))}catch{}volume.value=Number.isFinite(a?.volume)?a.volume:50;sound.checked=a?.enabled!==false;byId('volumeLabel').textContent=volume.value+'%';function audioSave(){byId('volumeLabel').textContent=volume.value+'%';try{localStorage.setItem(audioKey,JSON.stringify({volume:volume.valueAsNumber,enabled:sound.checked}))}catch(e){warn('音效設定無法保存')}}volume.oninput=audioSave;sound.onchange=audioSave;
 byId('previewSound').onclick=()=>{};
 byId('homeExit').onclick=()=>openDialog('離開遊戲','可以關閉此分頁離開遊戲。','',null);
-setInterval(()=>{if(playing&&!document.hidden)persist()},2000);addEventListener('pagehide',()=>{if(playing)persist()});document.addEventListener('visibilitychange',()=>{if(playing&&document.hidden)persist()});
+setInterval(()=>{if(playing&&!document.hidden)persist()},2000);addEventListener('pagehide',()=>{if(playing)persist()});document.addEventListener('visibilitychange',()=>{if(playing&&document.hidden){game.pauseHunting?.('分頁進入背景，狩獵停止');persist()}});
 return {requestReturnToSelection,persist,startNew(){if(playing||creator.hidden||pending===null)return;const i=pending;const name=byId('nameInput').value.trim()||'無名俠客';const job=document.querySelector('.classBtn.sel')?.dataset.job||'劍俠';const sex=byId('a459Sex').value;try{if(!name||[...name].length>8)throw Error('角色姓名須為 1～8 字');const data=slots.read();if(data.slots[i]||data.slots.some(c=>c?.name===name))throw Error('角色欄位已被使用或姓名重複');game.resetNewCharacter(name,job);game.setVisualSex?.(sex);const state=game.snapshot();if(!bridge.validateProgress(state))throw Error('遊戲初始進度不完整');slots.create(i,{name,job,sex});const c=slots.read().slots[i];try{expected=progress.save(c.id,state,null)}catch(saveError){try{slots.remove(i,name)}catch(rollbackError){throw Error('初始存檔失敗且角色欄位無法回復：'+saveError.message+'；'+rollbackError.message)}throw saveError}active=i;pending=null;enter()}catch(e){warn('建立角色失敗：'+e.message)}}};
 })();
 window.gameHome=gameHome;

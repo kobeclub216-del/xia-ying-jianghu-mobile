@@ -2,10 +2,10 @@
 const realmDifficulties=[
  {title:'霜印秘境・尋幽',minLevel:25,waves:[['frostBlade','frostArcher'],['realmSeal','moonGuard']],
   boss:'realmKeeper',seals:1,ringRadius:125,ringDamage:65,ringDelay:1.35,
-  exp:700,silver:320,ore:6,chance:.12,prize:'霜印佩',source:'frost-realm'},
+  exp:700,silver:320,ore:6,jade:1,manualChance:.18,chance:.12,prize:'霜印佩',source:'frost-realm'},
  {title:'霜印秘境・險境',minLevel:28,waves:[['moonGuard','frostArcher','frostBlade'],['realmSeal','moonCaptain','frostArcher']],
   boss:'realmKeeper',seals:2,ringRadius:152,ringDamage:86,ringDelay:1.15,
-  exp:850,silver:400,ore:8,chance:.06,prize:'秘境玄衣',source:'frost-realm'}
+  exp:850,silver:400,ore:8,jade:2,manualChance:.25,chance:.06,prize:'秘境玄衣',source:'frost-realm'}
 ];
 itemData['霜印佩']={slot:'頸部',def:11,tier:4,color:'#ffc35c',id:'realm-frost-pendant'};
 itemData['秘境玄衣']={slot:'身體',def:16,tier:5,color:'#ff7777',id:'realm-frost-coat'};

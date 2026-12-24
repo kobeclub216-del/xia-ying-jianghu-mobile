@@ -6,7 +6,11 @@ const rewardRestrictions=Object.freeze({
  '月脈破辰槍':{kind:'equipment',source:'moon-challenge'},
  '落星玄符':{kind:'equipment',source:'pass-warden'},
  '霜印佩':{kind:'equipment',source:'frost-realm'},
- '秘境玄衣':{kind:'equipment',source:'frost-realm'}
+ '秘境玄衣':{kind:'equipment',source:'frost-realm'},
+ 'frost-jade':{kind:'material',source:'frost-realm'},
+ 'frost-sword':{kind:'manual',source:'frost-realm'},
+ 'frost-bow':{kind:'manual',source:'frost-realm'},
+ 'frost-spear':{kind:'manual',source:'frost-realm'}
 });
 function rewardAllowed(name,kind,source){
  const rule=Object.hasOwn(rewardRestrictions,name)?rewardRestrictions[name]:null;

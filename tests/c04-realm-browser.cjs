@@ -25,7 +25,7 @@ async function run(){
     await page.touchscreen.tap(box.x+x*box.width/1280,box.y+y*box.height/720);
    };
    const check=expression=>page.evaluate(expression);
-   await check('enterHuntingMap(10);level=24;');
+   await check('enterHuntingMap(10);level=24;p.hp=p.max;');
    await tap(1082,189);
    await tap(770,445);
    assert.match(await check('challengeNotice'),/落星/);
@@ -96,10 +96,12 @@ async function run(){
    await check('undoRewardItem(window.clearSlot,nextItemId);window.expected=[silver,exp,forgeOre,nextItemId];window.realWrite=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error("realm rejected")}');
    await tap(685,445);
    assert.match(await check('challengeNotice'),/存檔失敗/);
+   assert.deepEqual(await check('realmTraining'),{jade:0,scroll:false,learned:false});
    assert.deepEqual(await check('[silver,exp,forgeOre,nextItemId]'),await check('window.expected'));
    await check('Storage.prototype.setItem=window.realWrite;Math.random=window.realRandom');
    await tap(685,445);
    assert.equal(await check('challengeRun'),null);
+   assert.deepEqual(await check('realmTraining'),{jade:difficulty?2:1,scroll:true,learned:false});
    assert.equal(await check('claimFieldChallenge()'),false);
    assert.equal(await check('silver'),before[0]+(difficulty?400:320));
    await page.reload();
@@ -108,6 +110,33 @@ async function run(){
    assert.equal(await check('mapId'),10);
    assert.equal(await check('challengeRun'),null);
    assert.equal(await check('inventory.filter(id=>baseName(id)==="霜印佩"||baseName(id)==="秘境玄衣").length'),1);
+   assert.deepEqual(await check('realmTraining'),{jade:difficulty?2:1,scroll:true,learned:false});
+   assert.equal(await check('["frost-jade","frost-sword","frost-bow","frost-spear"].every(id=>["online","offline","field"].every(source=>!rewardAllowed(id,rewardRestrictions[id].kind,source)))'),true);
+   assert.match(await check('learnRealmManual()'),/武學 Lv.5/);
+   await check(`(()=>{
+    martialPoints=5;
+    if(playerJob==='遊俠')learnRapid();
+    if(playerJob==='武者')learnSweep();
+    martialGrowth[realmManuals[playerJob].skill].level=5;
+    realmTraining.jade=3;silver=700;
+    window.realWrite=Storage.prototype.setItem;
+    Storage.prototype.setItem=()=>{throw Error("manual rejected")};
+    martialOpen=true;martialTab=jobProfile().tab;
+   })()`);
+   await tap(823,570);
+   assert.match(await check('martialNotice'),/撤回/);
+   assert.deepEqual(await check('[realmTraining.jade,silver,realmTraining.learned]'),[3,700,false]);
+   await check('Storage.prototype.setItem=window.realWrite');
+   await tap(823,570);
+   assert.deepEqual(await check('[realmTraining.jade,silver,realmTraining.learned]'),[0,200,true]);
+   const effects=await check(`(()=>{
+    p.hp=p.max;p.x=500;p.y=400;sweepCD=3.5;
+    const first=[realmManualDamage({x:400,y:400},100),realmManualDamage({x:800,y:400},100),realmManualDefense(100)];
+    huntSession={};
+    try{return [first,realmManualDamage({x:400,y:400},100),realmManualDamage({x:800,y:400},100),realmManualDefense(100)]}
+    finally{huntSession=null}
+   })()`);
+   assert.deepEqual(effects,[job==='劍俠'?[106,100,100]:job==='遊俠'?[100,106,100]:[100,100,92],100,100,100]);
    assert.deepEqual(errors,[]);
    console.log(job,'realm',difficulty,'two waves, seal guard, ring dodge/hit, death/exit, capacity, write rollback and reload passed');
    await context.close();

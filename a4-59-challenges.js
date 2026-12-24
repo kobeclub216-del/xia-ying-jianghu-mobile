@@ -75,6 +75,7 @@ function advanceFieldChallenge(dt=0){
  }
  run.phase='result';
  run.reward=challengePrize(config,playerJob);
+ run.trainingLoot=realmTrainingLoot(config);
  projectiles=[];rapidBurst=null;finishRapidCast();resetJoy();
 }
 function leaveFieldChallenge(notice=''){
@@ -90,21 +91,24 @@ function leaveFieldChallenge(notice=''){
 function claimFieldChallenge(){
  const run=challengeRun;
  if(run?.phase!=='result')return false;
- const {config,reward}=run;
+ const {config,reward,trainingLoot}=run;
  const previousId=nextItemId;
  const item=reward?createItem(reward,undefined,config.source):null;
  if(reward&&!item){challengeNotice='背包已滿，請先清出空間';return false;}
- const before={exp,level,statPoints,martialPoints,silver,forgeOre,hp:p.hp,max:p.max,shake,length:fx.length};
+ const before={exp,level,statPoints,martialPoints,silver,forgeOre,realmTraining,hp:p.hp,max:p.max,shake,length:fx.length};
  gainExp(config.exp);addSilver(config.silver);
  forgeOre=Math.min(999,forgeOre+config.ore);
+ if(trainingLoot)realmTraining={...realmTraining,
+  jade:Math.min(99,realmTraining.jade+trainingLoot.jade),scroll:realmTraining.scroll||trainingLoot.scroll};
+
  if(!persistCurrentCharacter()){
-  ({exp,level,statPoints,martialPoints,silver,forgeOre,shake}=before);
+  ({exp,level,statPoints,martialPoints,silver,forgeOre,realmTraining,shake}=before);
   p.hp=before.hp;p.max=before.max;fx.length=before.length;
   if(item)undoRewardItem(item,previousId);
   challengeNotice='存檔失敗，請再次領取';
   return false;
  }
- leaveFieldChallenge(config.title+' 已結算'+(reward?'｜'+reward:''));
+ leaveFieldChallenge(config.title+' 已結算'+(reward?'｜'+reward:'')+(trainingLoot?.scroll?'｜'+realmManuals[playerJob].name:''));
  return true;
 }
 function challengeTouch(point){
@@ -156,6 +160,10 @@ function drawFieldChallenge(){
   ctx.font='bold 20px sans-serif';
   ctx.fillText(result?'EXP '+config.exp+'｜銀兩 '+config.silver+'｜強化石 '+config.ore:'建議 Lv.'+config.minLevel+(config.seals?'｜兩波伏兵、霜印護衛與範圍攻擊':'｜前哨精英、首領與第二階段援兵'),645,256,620);
   ctx.fillText(result?(challengeRun.reward?'稀有戰利品：'+challengeRun.reward:'本次一般結算'):'稀有裝備機率 '+Math.round(config.chance*100)+'%｜可使用自己的裝備及補給',645,309,620);
+  if(result&&challengeRun.trainingLoot){
+   const {jade,scroll}=challengeRun.trainingLoot;
+   ctx.fillText('霜印玉 '+jade+(scroll?'｜'+realmManuals[playerJob].name:''),645,365,620);
+  }
   if(!result&&config.seals){
    for(const [index,label] of ['尋幽','險境'].entries()){
     const x=400+index*245;

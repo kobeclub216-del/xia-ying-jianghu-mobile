@@ -39,6 +39,7 @@ jobs:
           node tests/browser-smoke.cjs
           node tests/c03-hunting-browser.cjs
           node tests/c04-realm-browser.cjs
+          node tests/c04-tide-browser.cjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

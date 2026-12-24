@@ -67,7 +67,7 @@ check('milestone permanent and no repeat','questStates.rep100.claimed&&silver===
 vm.runInContext(slice('function openQuests(', 'let npcDialogue=')+`
 let npcDialogue=null, trackedQuestId=null, W=1280, H=720, questText=[], questTextColors={};
 const villageNPCs=[{id:'traveler',name:'秦遠'}];
-const worldMaps={6:{name:'赤松林'},7:{name:'斷崖谷'}};
+const worldMaps={3:{name:'竹林村'},6:{name:'赤松林'},7:{name:'斷崖谷'}};
 function resetJoy() {}
 function hudPanel() {ctx.fillStyle='#142420'}
 const ctx={save(){},restore(){},fillRect(){},fillText(text){questText.push(text);questTextColors[text]=this.fillStyle}};

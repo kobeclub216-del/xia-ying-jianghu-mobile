@@ -5,6 +5,7 @@ const rewardRestrictions=Object.freeze({
  '月脈逐星弓':{kind:'equipment',source:'moon-challenge'},
  '月脈破辰槍':{kind:'equipment',source:'moon-challenge'},
  '落星玄符':{kind:'equipment',source:'pass-warden'},
+ '渡潮束帶':{kind:'equipment',source:'tide-keeper'},
  '霜印佩':{kind:'equipment',source:'frost-realm'},
  '秘境玄衣':{kind:'equipment',source:'frost-realm'},
  'frost-jade':{kind:'material',source:'frost-realm'},
@@ -25,5 +26,6 @@ function groundRewardSource(drop){
  if(huntSession||drop.automatic===true)return 'online';
  // C03 did not tag ground drops. Its only legitimate talisman drop was on map 10.
  if(mapId===10&&drop.name==='落星玄符'&&drop.source===undefined)return 'pass-warden';
- return mapId===10&&drop.source==='pass-warden'?'pass-warden':'field';
+ if(mapId===10&&drop.source==='pass-warden')return 'pass-warden';
+ return mapId===11&&drop.source==='tide-keeper'?'tide-keeper':'field';
 }

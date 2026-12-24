@@ -6,7 +6,7 @@ async function run(){
  const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM||undefined});
  const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8765';
  const inventoryRows=fs.readFileSync(require('node:path').join(__dirname,'../docs/C03-equipment-audit.md'),'utf8')
-   .split('\n').slice(11).filter(line=>line.startsWith('| ')&&!line.startsWith('| ---'))
+   .split('\n').slice(11).filter(line=>line.startsWith('| ')&&!line.startsWith('| ---')&&!line.startsWith('| 裝備 |'))
    .map(line=>line.split('|')[1].trim());
  try{
   for(const [job,skillKey] of [['劍俠','yude'],['遊俠','rapid'],['武者','sweep']]){

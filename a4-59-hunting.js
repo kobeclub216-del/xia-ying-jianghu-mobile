@@ -1,14 +1,29 @@
 // Field hunting uses the normal combat loop. Session state intentionally stays out of saves.
-const automaticLootTier = 2;
 const huntRadii = [280, 460, 700];
 const huntHealthThresholds = [35, 50, 65];
-const huntPickupModes = ['全部一般裝備', '只撿良品與精品', '不拾取'];
+const huntPickupModes = ['全部一般裝備', '只撿良品與精品', '不拾取', '只撿精品'];
+const huntStatKeys=['seconds','kills','exp','silver','ore','items','potions'];
+let lastHunt=null;
 const huntBounds = {left:175,right:1105,top:185,bottom:555};
 let huntSettings = {radius:460,health:50,pickup:0};
 let huntSession = null;
 let huntPanel = false;
 let huntNotice = '';
 
+function restoreHuntReport(raw){
+ if(!raw||!isHuntingMap(raw.map)||typeof raw.reason!=='string'||
+  huntStatKeys.some(key=>!Number.isSafeInteger(raw[key])||raw[key]<0))return null;
+ return {map:raw.map,reason:raw.reason.slice(0,48),...Object.fromEntries(huntStatKeys.map(key=>[key,raw[key]]))};
+}
+function recordHuntKill(exp,silver,ore){
+ if(!huntSession)return;
+ const stats=huntSession.stats;
+ stats.kills++;stats.exp+=exp;stats.silver+=silver;stats.ore+=ore;
+}
+function huntSummary(stats){
+ return '擊殺 '+stats.kills+'｜EXP '+stats.exp+'｜銀兩 '+stats.silver+
+  '｜裝備 '+stats.items+'｜藥 '+stats.potions;
+}
 function restoreHuntSettings(raw){
  return {
   radius:huntRadii.includes(raw?.radius)?raw.radius:460,
@@ -20,11 +35,6 @@ function ordinaryHuntTarget(enemy){
  const rank=monsterCatalog[enemy.monsterId]?.rank;
  return (rank==='普通'||rank==='精英')&&rareBase(enemy.monsterId)===enemy.monsterId;
 }
-function automaticGearAllowed(name,quality){
- const item=itemData[name];
- return Boolean(item&&item.tier<=automaticLootTier&&quality?.tier===item.tier&&
-  equipmentFamilies.some(family=>family[item.tier]===name));
-}
 function autoHuntContains(point){
  return point.x>=huntBounds.left&&point.x<=huntBounds.right&&point.y>=huntBounds.top&&
   point.y<=huntBounds.bottom&&dist(point,huntSession.anchor)<=huntSession.radius+.01;
@@ -34,7 +44,7 @@ function canDamageHuntTarget(enemy){
 }
 function autoHuntPickup(drop){
  return automaticGearAllowed(drop.name,drop.quality)&&huntSettings.pickup!==2&&
-  drop.quality.tier>=huntSettings.pickup&&autoHuntContains(drop);
+  drop.quality.tier>=Math.min(automaticLootTier,huntSettings.pickup)&&autoHuntContains(drop);
 }
 function huntModalOpen(){
  return win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||npcDialogue||shopOpen||questOpen||sectOpen;
@@ -47,13 +57,14 @@ function clearHuntAttacks(){
 }
 function stopAutoHunt(reason){
  if(!huntSession)return;
+ lastHunt={...huntSession.stats,seconds:Math.floor(huntSession.elapsed),map:huntSession.map,reason};
  huntSession=null;
  clearHuntAttacks();
  huntNotice=reason;
 }
 function startAutoHunt(){
  if(!isHuntingMap(mapId)||offlineRecord||challengeRun||challengePanel||huntModalOpen()||p.hp<=0||document.hidden)return false;
- if(p.x<huntBounds.left||p.x>huntBounds.right){
+ if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<huntBounds.left||p.x>huntBounds.right){
   huntNotice='請離開傳送口，再開始狩獵';
   return false;
  }
@@ -62,18 +73,58 @@ function startAutoHunt(){
   return false;
  }
  clearHuntAttacks();
- huntSession={map:mapId,anchor:{x:p.x,y:p.y},radius:huntSettings.radius,patrol:null};
+ huntSession={map:mapId,anchor:{x:p.x,y:p.y},radius:huntSettings.radius,patrol:null,elapsed:0,
+  target:null,scanAt:0,progressAt:0,lastDistance:Infinity,lastHp:Infinity,skipped:new WeakMap(),
+  stats:{kills:0,exp:0,silver:0,ore:0,items:0,potions:0}
+ };
  huntPanel=false;
  huntNotice='';
  return true;
 }
-function huntStep(){
+function selectHuntTarget(session){
+ const now=session.elapsed;
+ let target=session.target;
+ const eligible=enemy=>enemy&&enemy.hp>0&&!enemy.returning&&canDamageHuntTarget(enemy)&&
+  (session.skipped.get(enemy)??0)<=now;
+ if(eligible(target)){
+  const distance=dist(p,target);
+  if(distance<session.lastDistance-12||target.hp<session.lastHp){
+   session.lastDistance=distance;session.lastHp=target.hp;session.progressAt=now;
+  }
+  if(now-session.progressAt<4)return target;
+  session.skipped.set(target,now+3);
+ }
+ session.target=null;
+ if(now<session.scanAt)return null;
+ session.scanAt=now+.2;
+ let distance=Infinity;
+ for(const candidate of enemies){
+  if(!eligible(candidate))continue;
+  const candidateDistance=dist(p,candidate);
+  if(candidateDistance<distance){target=candidate;distance=candidateDistance;}
+ }
+ if(distance===Infinity)return null;
+ session.target=target;session.lastDistance=distance;session.lastHp=target.hp;session.progressAt=now;
+ return target;
+}
+function nearbyHuntDrop(){
+ let nearest=null,distance=155;
+ for(const drop of groundDrops){
+  if(!drop.picked&&autoHuntPickup(drop)){
+   const candidate=dist(p,drop);
+   if(candidate>48&&candidate<distance){nearest=drop;distance=candidate;}
+  }
+ }
+ return nearest;
+}
+function huntStep(dt){
+ huntSession.elapsed+=dt;
  if(huntSession.map!==mapId||document.hidden||huntPositionInvalid()){
   stopAutoHunt('狩獵已停止：離開狩獵範圍');
   return;
  }
  if(p.hp<=0||huntModalOpen()){
-  stopAutoHunt('狩獵已停止');
+  stopAutoHunt(p.hp<=0?'角色倒下，狩獵停止':'已開啟其他操作，狩獵停止');
   return;
  }
  if(inventory.length>=BAG_CAPACITY||!Object.values(potions).some(count=>count>0)){
@@ -82,20 +133,17 @@ function huntStep(){
  }
  if(p.hp*100<=p.max*huntSettings.health&&potionCD===0){
   const available=Object.keys(potionCatalog).filter(name=>potions[name]>0);
-  const medicine=available.find(name=>potionCatalog[name].heal>=p.max-p.hp)||available.at(-1);
-  usePotion(medicine);
+  const missing=p.max-p.hp;
+  const medicine=available.find(name=>potionCatalog[name].heal>=missing)||available.at(-1);
+  if(usePotion(medicine))huntSession.stats.potions++;
  }
- let target=null,distance=Infinity;
- for(const enemy of enemies){
-  if(enemy.hp<=0||enemy.returning||!canDamageHuntTarget(enemy))continue;
-  const candidate=dist(p,enemy);
-  if(candidate<distance){target=enemy;distance=candidate;}
- }
+ const target=selectHuntTarget(huntSession);
  if(target){
   huntSession.patrol=null;
-  const dx=target.x-p.x,dy=target.y-p.y;
+  const dx=target.x-p.x,dy=target.y-p.y,distance=Math.hypot(dx,dy);
   const tab=jobProfile().tab;
-  if(p.attT<=0&&p.dodgeT<=0)p.face=dx<0?-1:1;
+  if(p.attT>0||p.dodgeT>0)return;
+  if(Math.abs(dx)>6)p.face=dx<0?-1:1;
   const skillReady=tab==='sword'?skillCD<=0&&distance<185:
    tab==='bow'?bowPath.rapid&&equippedBow==='rapid'&&skillCD<=0&&distance<310&&Math.abs(dy)<53:
    spearPath.sweep&&equippedSpear==='sweep'&&sweepCD<=0&&distance<175;
@@ -108,6 +156,8 @@ function huntStep(){
   return target;
  }
  // Move away from a corpse so the field's normal respawn clearance can be met.
+ const drop=nearbyHuntDrop();
+ if(drop)return drop;
  const patrol=huntSession.patrol;
  if(patrol&&dist(p,patrol)>14)return patrol;
  const {anchor,radius}=huntSession;
@@ -120,8 +170,8 @@ function huntStep(){
 function huntPositionInvalid(){
  return !Number.isFinite(p.x)||!Number.isFinite(p.y)||!autoHuntContains(p);
 }
-function autoHuntDirection(){
- const destination=huntStep();
+function autoHuntDirection(dt){
+ const destination=huntStep(dt);
  if(!destination)return [0,0];
  const dx=destination.x-p.x,dy=(destination.y-p.y)/.72;
  const length=Math.max(1,Math.hypot(dx,dy));
@@ -175,7 +225,10 @@ function drawHuntPanel(){
  hudPanel(850,168,150,46,Boolean(huntSession));
  ctx.fillStyle='#fff1d6';
  ctx.fillText(huntSession?'停止狩獵':'在線狩獵',925,197,144);
- if(huntNotice&&!huntPanel)ctx.fillText(huntNotice,1010,247,300);
+ if(!huntPanel&&(huntNotice||huntSession)){
+  const message=huntSession?huntSummary(huntSession.stats):huntNotice;
+  ctx.fillText(message,1010,247,350);
+ }
  if(huntPanel){
   ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
   hudPanel(320,126,640,438,true);
@@ -189,7 +242,8 @@ function drawHuntPanel(){
    hudPanel(x,418,width,53,false);ctx.fillStyle='#fff1d6';ctx.fillText(label,x+width/2,451,width-16);
   }
   ctx.fillStyle='#f4ddb0';
-  ctx.fillText(huntNotice||'只拾取一般裝備，探索與頭目保留手動',640,524,565);
+  ctx.fillText(lastHunt?'上次 '+lastHunt.seconds+' 秒｜'+huntSummary(lastHunt):'只拾取一般裝備，探索與頭目保留手動',640,513,570);
+  if(huntNotice||lastHunt)ctx.fillText(huntNotice||lastHunt.reason,640,541,570);
  }
  ctx.restore();
 }

@@ -36,8 +36,19 @@ jobs:
             sleep 1
           done
           export NODE_PATH="$RUNNER_TEMP/jianghu-qa/node_modules"
-          node tests/browser-smoke.cjs
-          node tests/c03-hunting-browser.cjs
+          for test in browser-smoke c03-hunting-browser c04-realm-browser c04-tide-browser; do
+            echo "::group::$test"
+            if node "tests/$test.cjs" > "$RUNNER_TEMP/jianghu-browser-test.log" 2>&1; then
+              cat "$RUNNER_TEMP/jianghu-browser-test.log"
+            else
+              cat "$RUNNER_TEMP/jianghu-browser-test.log"
+              failure=$(tail -22 "$RUNNER_TEMP/jianghu-browser-test.log" | tr '\n' ' ' | cut -c1-1800)
+              echo "::error::$test failed. $failure"
+              echo "::endgroup::"
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

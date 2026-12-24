@@ -74,7 +74,7 @@ function settleOfflineHunt(now=Date.now()){
  const growth=before.skill?{...martialGrowth[before.skill]}:null;
  const priorYude=swordPath.yude;
  const items=[];
- for(const name of reward.items)items.push(createItem(name,{tier:itemData[name].tier,atk:0,def:0,special:null}));
+ for(const name of reward.items)items.push(createItem(name,{tier:itemData[name].tier,atk:0,def:0,special:null},'offline'));
  const first=Math.min(reward.kills,potions['金創藥']);
  potions['金創藥']-=first;
  potions['回春丹']-=reward.kills-first;
@@ -123,7 +123,14 @@ function drawOfflineHunt(){
  ctx.font='18px sans-serif';
  ctx.fillText('上限 2 小時｜每 '+offlineRecord.seconds+' 秒消耗 1 份回血藥｜一般裝備',640,247,595);
  ctx.fillText(reward?'完成 '+reward.kills+' 趟｜EXP '+reward.exp+'｜銀兩 '+reward.silver+'｜裝備 '+reward.items.length:'系統時間早於出發時間',640,309,595);
- ctx.fillText('結算或放棄後即可繼續操控',640,370,595);
+ if(reward){
+  const remaining=offlineTimeLimit-reward.elapsed;
+  const next=offlineRecord.seconds-Math.floor(reward.elapsed/1000)%offlineRecord.seconds;
+  const medicine=potions['金創藥']+potions['回春丹'];
+  const limit=remaining===0?'已達時間上限':reward.kills>=medicine?'本次補給可結算趟數已滿':
+   reward.items.length>=BAG_CAPACITY-inventory.length?'背包容量已滿':'距下一趟 '+next+' 秒';
+  ctx.fillText('強化石 '+reward.ore+'｜預扣藥 '+reward.kills+'／'+medicine+'｜'+limit,640,370,595);
+ }
  for(const [x,label] of [[350,'放棄'],[545,'結算並返回'],[755,'返回選角']]){
   hudPanel(x,416,175,62,false);ctx.fillStyle='#fff1d6';ctx.fillText(label,x+87,454,165);
  }

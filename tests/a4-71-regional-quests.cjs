@@ -39,6 +39,16 @@ run('for(let i=0;i<12;i++)questEvent("kill","raider",6);claimQuest("dailyPine","
 check('daily reward and reputation','bountyReputation===5&&silver===100&&forgeOre===3');
 run('claimQuest("dailyPine","traveler")');
 check('daily no repeat','bountyReputation===5&&silver===100');
+run('const dailyBaseline=restoreQuests(questStates); questStates={};');
+check('daily Tide blocks before clearing the local commission','!acceptQuest("dailyTide","ferryman")');
+run('questStates.tideRoute={progress:6,bossDone:true,claimed:true};');
+check('daily Tide available through local NPC','!acceptQuest("dailyTide","traveler")&&acceptQuest("dailyTide","ferryman")');
+run('questEvent("kill","tideRunner",11);questEvent("kill","tideBow",10);');
+check('daily Tide exact target and area','questStates.dailyTide.progress===0');
+run('for(let i=0;i<4;i++)questEvent("kill","tideBow",11);claimQuest("dailyTide","ferryman");claimQuest("dailyTide","ferryman");');
+check('daily Tide reward once','questStates.dailyTide.claimed&&silver===430&&forgeOre===11');
+run('questStates=dailyBaseline;silver=100;forgeOre=3;exp=120;bountyReputation=5;');
+
 run('questStates=restoreQuests(JSON.parse(JSON.stringify(questStates)))');
 check('daily restore','questStates.dailyPine.claimed&&questStates.dailyPine.day==="2026-12-04"');
 run('fakeNow+=60000;refreshDailyQuests()');
@@ -67,7 +77,7 @@ check('milestone permanent and no repeat','questStates.rep100.claimed&&silver===
 vm.runInContext(slice('function openQuests(', 'let npcDialogue=')+`
 let npcDialogue=null, trackedQuestId=null, W=1280, H=720, questText=[], questTextColors={};
 const villageNPCs=[{id:'traveler',name:'秦遠'}];
-const worldMaps={6:{name:'赤松林'},7:{name:'斷崖谷'}};
+const worldMaps={3:{name:'竹林村'},6:{name:'赤松林'},7:{name:'斷崖谷'}};
 function resetJoy() {}
 function hudPanel() {ctx.fillStyle='#142420'}
 const ctx={save(){},restore(){},fillRect(){},fillText(text){questText.push(text);questTextColors[text]=this.fillStyle}};

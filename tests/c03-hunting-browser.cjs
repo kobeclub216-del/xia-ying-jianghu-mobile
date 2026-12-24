@@ -6,7 +6,7 @@ async function run(){
  const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM||undefined});
  const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8765';
  const inventoryRows=fs.readFileSync(require('node:path').join(__dirname,'../docs/C03-equipment-audit.md'),'utf8')
-   .split('\n').slice(11).filter(line=>line.startsWith('| ')&&!line.startsWith('| ---'))
+   .split('\n').slice(11).filter(line=>line.startsWith('| ')&&!line.startsWith('| ---')&&!line.startsWith('| 裝備 |'))
    .map(line=>line.split('|')[1].trim());
  try{
   for(const [job,skillKey] of [['劍俠','yude'],['遊俠','rapid'],['武者','sweep']]){
@@ -31,6 +31,10 @@ async function run(){
      await page.touchscreen.tap(box.x+x*box.width/1280,box.y+y*box.height/720);
     };
     const check=expression=>page.evaluate(expression);
+    assert.equal(await check(`Object.keys(rewardRestrictions).filter(name=>rewardRestrictions[name].kind==='equipment').every(name=>!createItem(name,
+     {tier:itemData[name].tier,atk:0,def:0},'online')&&!createItem(name,
+     {tier:itemData[name].tier,atk:0,def:0},'offline')&&!createItem(name))`),true);
+
     await page.evaluate(()=>{
      enterHuntingMap(6);
      p.x=250;p.y=420;
@@ -65,6 +69,10 @@ async function run(){
     await page.waitForFunction(key=>martialGrowth[key].proficiency>0,skillKey,{timeout:12000});
     await tap(925,189);
     assert.equal(await check('huntSession'),null);
+    const report=await check('lastHunt');
+    assert.ok(report.kills>=1&&report.exp>=38&&report.silver>=19);
+    assert.equal(report.map,6);
+    assert.equal(report.reason,'已切回手動');
     if(job==='劍俠'){
      await check(`p.x=250;p.y=420;p.hp=p.max;p.attT=0;skillCD=10;
        swordPath.qidi=1;secondarySkill='qidi';secondaryCD=0;
@@ -96,6 +104,8 @@ async function run(){
     await page.getByRole('button',{name:'進入江湖',exact:true}).tap();
     assert.equal(await check('huntSession'),null);
     assert.equal(await check('huntSettings.radius'),700);
+    assert.match(await check('lastHunt.reason'),/已切回手動|分頁進入背景/);
+    assert.ok(await check('Number.isInteger(lastHunt.seconds)'));
     await check('enterHuntingMap(9);p.x=240;p.y=410;p.hp=p.max');
     await tap(1082,189);
     await tap(770,445);

@@ -65,6 +65,10 @@ async function run(){
     await page.waitForFunction(key=>martialGrowth[key].proficiency>0,skillKey,{timeout:12000});
     await tap(925,189);
     assert.equal(await check('huntSession'),null);
+    const report=await check('lastHunt');
+    assert.ok(report.kills>=1&&report.exp>=38&&report.silver>=19);
+    assert.equal(report.map,6);
+    assert.equal(report.reason,'已切回手動');
     if(job==='劍俠'){
      await check(`p.x=250;p.y=420;p.hp=p.max;p.attT=0;skillCD=10;
        swordPath.qidi=1;secondarySkill='qidi';secondaryCD=0;
@@ -96,6 +100,8 @@ async function run(){
     await page.getByRole('button',{name:'進入江湖',exact:true}).tap();
     assert.equal(await check('huntSession'),null);
     assert.equal(await check('huntSettings.radius'),700);
+    assert.match(await check('lastHunt.reason'),/已切回手動|分頁進入背景/);
+    assert.ok(await check('Number.isInteger(lastHunt.seconds)'));
     await check('enterHuntingMap(9);p.x=240;p.y=410;p.hp=p.max');
     await tap(1082,189);
     await tap(770,445);

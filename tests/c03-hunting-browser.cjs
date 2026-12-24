@@ -1,9 +1,13 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 async function run(){
  const browser=await chromium.launch({executablePath:process.env.GAME_TEST_CHROMIUM||undefined});
  const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8765';
+ const inventoryRows=fs.readFileSync(require('node:path').join(__dirname,'../docs/C03-equipment-audit.md'),'utf8')
+   .split('\n').slice(11).filter(line=>line.startsWith('| ')&&!line.startsWith('| ---'))
+   .map(line=>line.split('|')[1].trim());
  try{
   for(const [job,skillKey] of [['劍俠','yude'],['遊俠','rapid'],['武者','sweep']]){
    const context=await browser.newContext({
@@ -42,7 +46,7 @@ async function run(){
      window.rare=enemies[1];
      window.initialScore=score;
     });
-    await tap(470,54);
+    await tap(925,189);
     assert.equal(await check('huntPanel'),true);
     await tap(620,220);
     assert.equal(await check('huntSettings.radius'),700);
@@ -59,22 +63,22 @@ async function run(){
     assert.equal(await check('questStates.firstPineCommission.progress'),0);
     assert.equal(await check('questStates.pineRegion.progress'),0);
     await page.waitForFunction(key=>martialGrowth[key].proficiency>0,skillKey,{timeout:12000});
-    await tap(470,54);
+    await tap(925,189);
     assert.equal(await check('huntSession'),null);
     await page.evaluate(()=>{
      p.hp=50;potions={'金創藥':1,'回春丹':0};potionCD=0;
     });
-    await tap(470,54);
+    await tap(925,189);
     await tap(770,444);
     await page.waitForFunction(()=>!huntSession&&potions['金創藥']===0);
     assert.match(await check('huntNotice'),/補給耗盡/);
     assert.ok(await check('p.hp>=80'));
     await page.evaluate(()=>{potions['金創藥']=5;p.hp=p.max});
-    await tap(470,54);
+    await tap(925,189);
     await tap(770,444);
     await tap(200,560);
     assert.equal(await check('huntSession'),null,'manual touch cancels automatic movement');
-    await tap(470,54);
+    await tap(925,189);
     await tap(770,444);
     assert.equal(await check('gameHome.persist()'),true);
     await page.reload();
@@ -83,7 +87,7 @@ async function run(){
     assert.equal(await check('huntSession'),null);
     assert.equal(await check('huntSettings.radius'),700);
     await check('enterHuntingMap(9);p.x=240;p.y=410;p.hp=p.max');
-    await tap(620,54);
+    await tap(1082,189);
     await tap(770,445);
     assert.equal(await check('challengeRun'),null);
     assert.match(await check('challengeNotice'),/Lv.22/);
@@ -132,6 +136,94 @@ async function run(){
     assert.equal(await page.evaluate(name=>inventory.filter(id=>baseName(id)===name).length,prize),1);
     assert.equal(await check('claimFieldChallenge()'),false);
     console.log(job+' manual Moon waves, reinforcement, exclusive settlement and rollback passed');
+    if(job==='劍俠'){
+     assert.deepEqual((await check('Object.keys(itemData)')).sort(),inventoryRows.sort());
+     const t=new Date('2026-12-23T03:00:00Z');
+     await page.clock.setFixedTime(t);
+     await check("potions={'金創藥':6,'回春丹':4}; p.hp=p.max");
+     await tap(925,189);
+     await tap(856,445);
+     assert.equal(await check('offlineRecord.started'),t.getTime());
+     assert.equal(await check('startAutoHunt()'),false);
+     assert.equal(await check('startFieldChallenge()'),false);
+     assert.equal(await check('travelWorld(worldMaps[9].portals[0])'),false);
+     const frozen=await check('[p.x,p.y,exp,silver]');
+     await tap(200,560);
+     assert.deepEqual(await check('[p.x,p.y,exp,silver]'),frozen);
+     await page.reload();
+     await page.locator('#homeContinue').tap();
+     await page.getByRole('button',{name:'進入江湖',exact:true}).tap();
+     assert.equal(await check('offlineRecord.started'),t.getTime());
+     assert.equal(await check('huntSession'),null);
+     await page.clock.setFixedTime(new Date(t.getTime()-1000));
+     await tap(655,445);
+     assert.match(await check('offlineNotice'),/系統時間/);
+     await page.clock.setFixedTime(new Date(t.getTime()+24*60*60*1000));
+     assert.equal(await check('currentOfflineRewards().elapsed'),7200000);
+     assert.equal(await check('currentOfflineRewards().kills'),10);
+     assert.equal(await check('planOfflineHunt(offlineRecord,Date.now(),1,potions,jobProfile().starter).kills'),5);
+     const projected=await check('currentOfflineRewards()');
+     const before=await check('JSON.parse(JSON.stringify(jianghuGame.snapshot()))');
+     await check('window.originalOfflineWrite=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error("offline refused")}');
+     await tap(655,445);
+     assert.match(await check('offlineNotice'),/結算已撤回/);
+     const rolledBack=await check('jianghuGame.snapshot()');
+     for(const key of ['inventory','silver','forgeOre','level','exp','potions','offlineRecord','nextItemId','martialGrowth']){
+      assert.deepEqual(rolledBack[key],before[key],key);
+     }
+     await check('Storage.prototype.setItem=window.originalOfflineWrite');
+     await tap(655,445);
+     assert.equal(await check('offlineRecord'),null);
+     assert.equal(await check('settleOfflineHunt()'),false);
+     assert.equal(await check('silver'),before.silver+projected.silver);
+     assert.equal(await check('inventory.length'),before.inventory.length+projected.items.length);
+     assert.ok(await page.evaluate(({index})=>inventory.slice(index).every(id=>automaticGearAllowed(baseName(id),qualityOf(id))),{index:before.inventory.length}));
+     await page.reload();
+     await page.locator('#homeContinue').tap();
+     await page.getByRole('button',{name:'進入江湖',exact:true}).tap();
+     assert.equal(await check('offlineRecord'),null);
+     assert.equal(await check('silver'),before.silver+projected.silver);
+     console.log('offline clock rollback, capped duration, supply and bag limits, rejection and single settlement passed');
+     const endurance=await page.evaluate(()=>{
+      enterHuntingMap(6);
+      p.x=365;p.y=400;p.hp=p.max=50000;
+      potions={'金創藥':10,'回春丹':0};huntSettings.pickup=2;
+      enemies=[makeHuntingEnemy('raider',450,400,11)];
+      const baseline=score;
+      const localStart=performance.now();
+      if(!startAutoHunt())throw Error('cannot begin endurance fixture');
+      for(let frame=0;frame<27000;frame++){
+       if(!huntSession)throw Error('unexpected endurance stop '+huntNotice);
+       update(1/30);
+      }
+      return {seconds:900,costMs:Math.round(performance.now()-localStart),loot:groundDrops.length,
+       effects:fx.length,projectiles:projectiles.length,score:score-baseline,mapId};
+     });
+     assert.equal(endurance.mapId,6);
+     assert.ok(endurance.score>80,'multiple kills confirm hunting respawn');
+     assert.ok(endurance.loot<=24&&endurance.effects<80&&endurance.projectiles<50);
+     console.log('15-minute accelerated hunting fixture',endurance);
+     await check('p.hp=0;update(.01)');
+     assert.equal(await check('huntSession'),null);
+     assert.equal(await check('gameOver'),true);
+     await tap(640,550);
+     await check('p.x=365;p.y=400;while(inventory.length<BAG_CAPACITY)createItem("粗製鐵劍")');
+     await tap(925,189);
+     await tap(770,444);
+     assert.equal(await check('huntSession'),null);
+     assert.match(await check('huntNotice'),/背包/);
+     await tap(480,445);
+     await check('discardItem(inventory.at(-1));startAutoHunt()');
+     assert.ok(await check('huntSession'));
+     await check('enterHuntingMap(7)');
+     assert.equal(await check('huntSession'),null);
+     await check(`p.x=365;startAutoHunt();
+       Object.defineProperty(document,'hidden',{configurable:true,value:true});
+       document.dispatchEvent(new Event('visibilitychange'));
+       delete document.hidden;`);
+     assert.equal(await check('huntSession'),null);
+
+    }
     assert.deepEqual(errors,[]);
     console.log(job+' online movement, weapons, skills, pickup boundary, potion and reload passed');
    }finally{await context.close();}

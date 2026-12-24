@@ -52,7 +52,7 @@ function stopAutoHunt(reason){
  huntNotice=reason;
 }
 function startAutoHunt(){
- if(!isHuntingMap(mapId)||challengeRun||challengePanel||huntModalOpen()||p.hp<=0||document.hidden)return false;
+ if(!isHuntingMap(mapId)||offlineRecord||challengeRun||challengePanel||huntModalOpen()||p.hp<=0||document.hidden)return false;
  if(p.x<huntBounds.left||p.x>huntBounds.right){
   huntNotice='請離開傳送口，再開始狩獵';
   return false;
@@ -135,7 +135,7 @@ function keepAutoHuntInBounds(){
  p.y=huntSession.anchor.y+(p.y-huntSession.anchor.y)*scale;
 }
 function huntButtonHit(point){
- return point.x>=394&&point.x<=548&&point.y>=30&&point.y<=78;
+ return point.x>=850&&point.x<=1000&&point.y>=168&&point.y<=214;
 }
 function huntTouch(point){
  if(challengeRun||challengePanel)return false;
@@ -152,7 +152,8 @@ function huntTouch(point){
    huntSettings.pickup=(huntSettings.pickup+1)%huntPickupModes.length;
   if(point.y>=418&&point.y<=485){
    if(point.x>=350&&point.x<=590){huntPanel=false;resetJoy();}
-   if(point.x>=610&&point.x<=925)startAutoHunt();
+   if(point.x>=610&&point.x<790)startAutoHunt();
+   if(point.x>=790&&point.x<=925)startOfflineHunt();
   }
   return true;
  }
@@ -168,18 +169,21 @@ function drawHuntPanel(){
  ctx.textAlign='center';
  ctx.fillStyle='#fff1d6';
  ctx.font='bold 18px sans-serif';
- hudPanel(394,30,154,48,Boolean(huntSession));
+ hudPanel(850,168,150,46,Boolean(huntSession));
  ctx.fillStyle='#fff1d6';
- ctx.fillText(huntSession?'停止狩獵':'在線狩獵',471,60,144);
- if(huntNotice&&!huntPanel)ctx.fillText(huntNotice,515,100,245);
+ ctx.fillText(huntSession?'停止狩獵':'在線狩獵',925,197,144);
+ if(huntNotice&&!huntPanel)ctx.fillText(huntNotice,1010,247,300);
  if(huntPanel){
   ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
   hudPanel(320,126,640,438,true);
   ctx.fillStyle='#fff1d6';ctx.fillText('在線狩獵｜普通與一般精英',640,169);
   for(const [y,label] of [[200,'狩獵半徑　'+huntSettings.radius],[268,'回血門檻　'+huntSettings.health+'%'],
-   [336,'拾取　'+huntPickupModes[huntSettings.pickup]],[418,'關閉　　　　　　　　開始狩獵']]){
+   [336,'拾取　'+huntPickupModes[huntSettings.pickup]]]){
    hudPanel(350,y,575,53,false);
    ctx.fillStyle='#fff1d6';ctx.fillText(label,638,y+34,540);
+  }
+  for(const [x,width,label] of [[350,240,'關閉'],[610,170,'在線狩獵'],[790,135,'離線狩獵']]){
+   hudPanel(x,418,width,53,false);ctx.fillStyle='#fff1d6';ctx.fillText(label,x+width/2,451,width-16);
   }
   ctx.fillStyle='#f4ddb0';
   ctx.fillText(huntNotice||'只拾取一般裝備，探索與頭目保留手動',640,524,565);

@@ -22,11 +22,11 @@ function challengePrize(config,job,random=Math.random){
  return config.weapons?.[job]||config.prize||null;
 }
 function challengeButtonHit(point){
- return point.x>=558&&point.x<=696&&point.y>=30&&point.y<=78;
+ return point.x>=1010&&point.x<=1155&&point.y>=168&&point.y<=214;
 }
 function startFieldChallenge(){
  const config=fieldChallenges[mapId];
- if(!config||challengeRun||huntSession||huntModalOpen()||huntPanel||p.hp<=0||document.hidden)return false;
+ if(!config||offlineRecord||challengeRun||huntSession||huntModalOpen()||huntPanel||p.hp<=0||document.hidden)return false;
  if(level<config.minLevel){challengeNotice='需要 Lv.'+config.minLevel;return false;}
  clearHuntAttacks();
  challengeRun={config,phase:'wave',reserve:false,reward:null,field:{
@@ -122,10 +122,10 @@ function drawFieldChallenge(){
  if(!config||huntModalOpen()||huntPanel||huntSession)return;
  ctx.save();
  ctx.textAlign='center';ctx.font='bold 18px sans-serif';
- hudPanel(558,30,138,48,Boolean(challengeRun));
- ctx.fillStyle='#fff1d6';ctx.fillText(challengeRun?'離開挑戰':'進階挑戰',627,60,128);
+ hudPanel(1010,168,145,46,Boolean(challengeRun));
+ ctx.fillStyle='#fff1d6';ctx.fillText(challengeRun?'離開挑戰':'進階挑戰',1082,197,130);
  if(challengeRun&&challengeRun.phase!=='result'){
-  ctx.fillText(config.title+'｜'+(challengeRun.phase==='wave'?'前哨戰':'首領戰'),628,101,310);
+  ctx.fillText(config.title+'｜'+(challengeRun.phase==='wave'?'前哨戰':'首領戰'),1035,247,310);
  }
  if(challengePanel||challengeRun?.phase==='result'){
   const result=challengeRun?.phase==='result';
@@ -143,7 +143,7 @@ function drawFieldChallenge(){
   }
   ctx.fillText(challengeNotice,645,497,620);
  }else if(challengeNotice&&!challengeRun){
-  ctx.fillText(challengeNotice,627,101,275);
+  ctx.fillText(challengeNotice,1035,247,310);
  }
  ctx.restore();
 }

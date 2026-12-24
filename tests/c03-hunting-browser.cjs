@@ -65,6 +65,16 @@ async function run(){
     await page.waitForFunction(key=>martialGrowth[key].proficiency>0,skillKey,{timeout:12000});
     await tap(925,189);
     assert.equal(await check('huntSession'),null);
+    if(job==='劍俠'){
+     await check(`p.x=250;p.y=420;p.hp=p.max;p.attT=0;skillCD=10;
+       swordPath.qidi=1;secondarySkill='qidi';secondaryCD=0;
+       enemies=[makeHuntingEnemy('raider',490,420,11)];enemies[0].down=20;`);
+     await tap(925,189);
+     await tap(770,444);
+     await page.waitForFunction(()=>martialGrowth.qidi.proficiency>0);
+     await tap(925,189);
+     await check('secondarySkill=null');
+    }
     await page.evaluate(()=>{
      p.hp=50;potions={'金創藥':1,'回春丹':0};potionCD=0;
     });
@@ -155,6 +165,17 @@ async function run(){
      await page.getByRole('button',{name:'進入江湖',exact:true}).tap();
      assert.equal(await check('offlineRecord.started'),t.getTime());
      assert.equal(await check('huntSession'),null);
+     await tap(834,446);
+     await page.locator('#dialogConfirm').tap();
+     await page.getByRole('button',{name:'建立角色',exact:true}).first().tap();
+     await page.locator('#nameInput').fill('另一角色');
+     await page.locator('#startBtn').tap();
+     assert.equal(await check('offlineRecord'),null);
+     assert.equal(await check('silver'),0);
+     await page.reload();
+     await page.locator('#homeContinue').tap();
+     await page.getByRole('article').filter({hasText:'狩獵劍俠'}).getByRole('button',{name:'進入江湖',exact:true}).tap();
+     assert.equal(await check('offlineRecord.started'),t.getTime());
      await page.clock.setFixedTime(new Date(t.getTime()-1000));
      await tap(655,445);
      assert.match(await check('offlineNotice'),/系統時間/);
@@ -180,7 +201,7 @@ async function run(){
      assert.ok(await page.evaluate(({index})=>inventory.slice(index).every(id=>automaticGearAllowed(baseName(id),qualityOf(id))),{index:before.inventory.length}));
      await page.reload();
      await page.locator('#homeContinue').tap();
-     await page.getByRole('button',{name:'進入江湖',exact:true}).tap();
+     await page.getByRole('article').filter({hasText:'狩獵劍俠'}).getByRole('button',{name:'進入江湖',exact:true}).tap();
      assert.equal(await check('offlineRecord'),null);
      assert.equal(await check('silver'),before.silver+projected.silver);
      console.log('offline clock rollback, capped duration, supply and bag limits, rejection and single settlement passed');
@@ -203,6 +224,23 @@ async function run(){
      assert.ok(endurance.score>80,'multiple kills confirm hunting respawn');
      assert.ok(endurance.loot<=24&&endurance.effects<80&&endurance.projectiles<50);
      console.log('15-minute accelerated hunting fixture',endurance);
+     const soakSeconds=Number(process.env.GAME_TEST_SOAK_SECONDS||0);
+     if(soakSeconds){
+      const cdp=await context.newCDPSession(page);
+      await cdp.send('Performance.enable');
+      const sample=async()=>{
+       const metrics=Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(metric=>[metric.name,metric.value]));
+       return {heap:metrics.JSHeapUsedSize,nodes:metrics.Nodes,live:await check('[groundDrops.length,fx.length,projectiles.length,score]')};
+      };
+      const start=await sample();
+      await page.waitForTimeout(soakSeconds*1000);
+      const end=await sample();
+      assert.ok(await check('huntSession'));
+      assert.ok(end.live[3]>start.live[3]);
+      assert.ok(end.live[0]<=24&&end.live[1]<80&&end.live[2]<50);
+      assert.ok(end.nodes<=start.nodes+20,"DOM node count stays bounded after garbage collection");
+      console.log('foreground Chromium soak',soakSeconds,{start,end});
+     }
      await check('p.hp=0;update(.01)');
      assert.equal(await check('huntSession'),null);
      assert.equal(await check('gameOver'),true);
@@ -222,6 +260,54 @@ async function run(){
        document.dispatchEvent(new Event('visibilitychange'));
        delete document.hidden;`);
      assert.equal(await check('huntSession'),null);
+     await check('enterHuntingMap(9);p.x=1170;p.y=410;questStates.moonRegion={progress:0}');
+     assert.equal(await check('nextQuestPortal(9,10)'),null);
+     assert.equal(await check('acceptQuest("starPass","traveler")'),false);
+     const cdp=await context.newCDPSession(page);
+     const tryPortal=async()=>{
+      const box=await game.boundingBox();
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{
+       x:box.x+252*box.width/1280,y:box.y+560*box.height/720
+      }]});
+      await page.waitForFunction(()=>mapId===10||chestNoticeT>0);
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     };
+     await tryPortal();
+     assert.equal(await check('mapId'),9);
+     assert.match(await check('chestNotice'),/回報玄月秘聞/);
+     await check('questStates.moonRegion={progress:40,bossDone:true,claimed:true};chestNoticeT=0');
+     assert.equal(await check('nextQuestPortal(9,10)'),10);
+     await tryPortal();
+     assert.equal(await check('mapId'),10);
+     assert.ok(await check('enemies.some(enemy=>enemy.monsterId==="passWarden")'));
+     await page.reload();
+     await page.locator('#homeContinue').tap();
+     await page.getByRole('article').filter({hasText:'狩獵劍俠'}).getByRole('button',{name:'進入江湖',exact:true}).tap();
+     assert.equal(await check('mapId'),10);
+     await check('level=24;p.hp=p.max;p.x=520;p.y=525;enemies.forEach(e=>e.down=60)');
+     await tap(640,180);
+     assert.equal(await check('openedChests.passWrit'),true);
+     assert.equal(await check('acceptQuest("starPass","traveler")'),true);
+     await check(`for(let i=0;i<12;i++)questEvent('kill','passScout',10);
+       p.x=560;p.y=415;const target=enemies.find(e=>e.boss);
+       target.hp=1;target.down=60;target.x=p.x+50;target.y=p.y;
+       p.face=1;Math.randomBeforePass=Math.random;Math.random=()=>.079;`);
+     await tap(1100,570);
+     await check('Math.random=Math.randomBeforePass');
+     assert.equal(await check('questStates.starPass.bossDone'),true);
+     assert.equal(await check('groundDrops.some(drop=>drop.name==="落星玄符")'),true);
+     assert.equal(await check('automaticGearAllowed("落星玄符",{tier:5})'),false);
+     await check('enterVillage();openQuests("traveler")');
+     const questIndex=await check('questRows().findIndex(q=>q.id==="starPass")');
+     assert.ok(questIndex>=0);
+     for(let i=0;i<Math.floor(questIndex/3);i++)await tap(925,535);
+     const beforePass=await check('silver');
+     await tap(650,230+100*(questIndex%3));
+     assert.equal(await check('questStates.starPass.claimed'),true);
+     assert.equal(await check('silver'),beforePass+650);
+     await tap(650,230+100*(questIndex%3));
+     assert.equal(await check('silver'),beforePass+650);
+     console.log('Star Pass locked/unlocked touch portal, reload, exploration, Boss drop and one-time report passed');
 
     }
     assert.deepEqual(errors,[]);

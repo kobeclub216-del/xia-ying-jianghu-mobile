@@ -27,7 +27,7 @@ function automaticGearAllowed(name,quality){
 }
 function autoHuntContains(point){
  return point.x>=huntBounds.left&&point.x<=huntBounds.right&&point.y>=huntBounds.top&&
-  point.y<=huntBounds.bottom&&dist(point,huntSession.anchor)<=huntSession.radius;
+  point.y<=huntBounds.bottom&&dist(point,huntSession.anchor)<=huntSession.radius+.01;
 }
 function canDamageHuntTarget(enemy){
  return !huntSession||(ordinaryHuntTarget(enemy)&&autoHuntContains(enemy));
@@ -100,6 +100,9 @@ function huntStep(){
    tab==='bow'?bowPath.rapid&&equippedBow==='rapid'&&skillCD<=0&&distance<310&&Math.abs(dy)<53:
    spearPath.sweep&&equippedSpear==='sweep'&&sweepCD<=0&&distance<175;
   if(skillReady){skill();return;}
+  const secondaryInRange=tab==='sword'?distance<300:
+   tab==='bow'?distance<420&&Math.abs(dy)<42:distance<260&&Math.abs(dy)<48;
+  if(secondaryInRange&&castSecondary())return;
   const inRange=tab==='bow'?distance<315:Math.abs(dx)<(tab==='spear'?165:88)&&Math.abs(dy)<65;
   if(inRange){attack();return;}
   return target;

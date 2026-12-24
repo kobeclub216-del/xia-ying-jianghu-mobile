@@ -115,7 +115,13 @@ async function run() {
         check(quest.kind!=='kill'||Object.hasOwn(monsterCatalog,quest.target),'unknown quest kill target '+quest.id);
         check(!quest.boss||monsterCatalog[quest.boss]?.rank==='Boss','invalid quest Boss '+quest.id);
         check((quest.checks||[]).every(id=>chestCatalog.some(chest=>chest.id===id&&chest.map===quest.map)),'unknown or misplaced exploration '+quest.id);
-        check(!quest.requires||questCatalog.some(parent=>parent.id===quest.requires&&parent.map===quest.map),'invalid prerequisite '+quest.id);
+        if(quest.requires){
+          const parent=questCatalog.find(entry=>entry.id===quest.requires);
+          const sameArea=parent?.map===quest.map;
+          const gatedArea=quest.requiresClaimed&&worldMaps[parent?.map]?.portals?.some(
+            portal=>portal.to===quest.map&&portal.requires===quest.requires);
+          check(Boolean(parent&&(sameArea||gatedArea)),'invalid prerequisite '+quest.id);
+        }
         check(quest.kind!=='survey'||quest.checks.every(id=>chestCatalog.some(chest=>chest.id===id&&chest.survey===quest.id)),'invalid survey landmark '+quest.id);
         const reward=questRewards[quest.id];
         check(quest.id===firstCommissionId||Boolean(reward),'missing quest reward '+quest.id);

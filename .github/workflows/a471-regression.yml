@@ -35,7 +35,9 @@ jobs:
             if curl --fail --silent http://127.0.0.1:8765/a4-59-playtest.html > /dev/null; then break; fi
             sleep 1
           done
-          NODE_PATH="$RUNNER_TEMP/jianghu-qa/node_modules" node tests/browser-smoke.cjs
+          export NODE_PATH="$RUNNER_TEMP/jianghu-qa/node_modules"
+          node tests/browser-smoke.cjs
+          node tests/c03-hunting-browser.cjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

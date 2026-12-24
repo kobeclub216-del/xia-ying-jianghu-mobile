@@ -92,6 +92,18 @@ async function run(){
   await tap(875,235);
   await tap(875,335);
   assert.equal(await check('questStates.tideRoute.claimed&&questStates.tideSurvey.claimed'),true);
+  await tap(870,434);
+  assert.equal(await check('questStates.dailyTide.progress'),0);
+  await tap(970,149);
+  await check(`(()=>{
+   for(let i=0;i<4;i++)damageEnemy(makeHuntingEnemy('tideBow',450,350,28),10000,0,0);
+   p.x=270;p.y=408;
+  })()`);
+  await talk();
+  const beforeDaily=await check('[silver,forgeOre]');
+  await tap(870,433);
+  assert.equal(await check('questStates.dailyTide.claimed'),true);
+  assert.deepEqual(await check('[silver,forgeOre]'),[beforeDaily[0]+330,beforeDaily[1]+8]);
   await page.reload();
   await page.locator('#homeContinue').tap();
   await page.getByRole('button',{name:'進入江湖',exact:true}).tap();

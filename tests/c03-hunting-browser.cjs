@@ -303,6 +303,7 @@ async function run(){
        target.hp=1;target.down=60;target.x=p.x+50;target.y=p.y;
        p.face=1;Math.randomBeforePass=Math.random;Math.random=()=>.079;`);
      await tap(1100,570);
+     await page.waitForFunction(()=>questStates.starPass?.bossDone===true);
      await check('Math.random=Math.randomBeforePass');
      assert.equal(await check('questStates.starPass.bossDone'),true);
      assert.equal(await check('groundDrops.some(drop=>drop.name==="落星玄符")'),true);

@@ -50,6 +50,7 @@ function huntModalOpen(){
  return win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||npcDialogue||shopOpen||questOpen||sectOpen;
 }
 function clearHuntAttacks(){
+ cancelPlayerAttack();
  rapidBurst=null;
  finishRapidCast();
  projectiles=projectiles.filter(projectile=>projectile.enemy);

@@ -79,6 +79,7 @@ function advanceFieldChallenge(dt=0){
  projectiles=[];rapidBurst=null;finishRapidCast();resetJoy();
 }
 function leaveFieldChallenge(notice=''){
+ cancelPlayerAttack();
  const field=challengeRun?.field;
  if(!field)return;
  ({enemies,groundDrops,loot,bossSpawned,bossDefeated}=field);

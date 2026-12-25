@@ -36,7 +36,30 @@ addEventListener('resize',fit);
 window.visualViewport?.addEventListener('resize',fit);
 fit();
 let playerName='無名俠客',playerJob='劍俠';document.querySelectorAll('.classBtn').forEach(b=>b.onclick=()=>{playerJob=b.dataset.job;document.querySelectorAll('.classBtn').forEach(x=>x.classList.toggle('sel',x===b))});document.getElementById('startBtn').onclick=()=>{let n=document.getElementById('nameInput').value.trim();playerName=n||'無名俠客';inventory=[];gear={};itemQuality={};itemInstances={};nextItemId=1;pendingDiscard=null;equipped=createItem(jobProfile().starter);bagPage=0;martialTab=jobProfile().tab;bagNotice='';gameHome.startNew()};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let score=0,win=false,gameOver=false,loot=null,skillCD=0,invuln=0,combo=0,comboT=0,shake=0,flash=0,bossSpawned=false,bossDefeated=false,comboPop=0,stage=1,mapId=1;let fx=[],projectiles=[];let bagOpen=false,statsOpen=false,martialOpen=false,inventory=[],equipped=null;let level=1,exp=0;let stats={strength:10,vitality:10,agility:10,inner:10},statPoints=0,martialPoints=0;let swordPath={yude:1,peidao:0,qidi:0};let martialTab='sword',bowPath={basic:1,rapid:0},equippedBow='basic',rapidBurst=null;let spearPath={sweep:0},equippedSpear=null,sweepCD=0;let lightPath={water:0,wolf:0},equippedLight=null,wolfDash=null;function wolfEquipped(){return lightPath.wolf>0&&equippedLight==='wolf'}function learnWolf(){if(!lightPath.water||lightPath.wolf||martialPoints<=0)return;martialPoints--;lightPath.wolf=1}function toggleWolf(){if(lightPath.wolf){equippedLight=wolfEquipped()?null:'wolf';wolfDash=null}}function waterEquipped(){return lightPath.water>0&&equippedLight==='water'}function learnWater(){if(lightPath.water||martialPoints<=0)return;martialPoints--;lightPath.water=1}function toggleWater(){if(lightPath.water){equippedLight=waterEquipped()?null:'water';wolfDash=null}}let equippedSword='yude',secondarySkill=null,secondaryCD=0;function swordName(){return equippedSword==='peidao'?'培道劍法':'育德劍法'}function equipSword(k){if(jobProfile().tab!=='sword')return;if(k==='yude'||(k==='peidao'&&swordPath.peidao))equippedSword=k}function learnRapid(){if(jobProfile().tab!=='bow')return;if(bowPath.rapid||martialPoints<=0)return;martialPoints--;bowPath.rapid=1;equippedBow='rapid';addItem('獵戶短弓')}function activeSkillLabel(){if(weaponType()==='長槍')return spearPath.sweep&&equippedSpear==='sweep'?'橫掃':'槍道';return weaponType()==='弓'?(bowPath.rapid&&equippedBow==='rapid'?'連射':'弓術'):swordName().slice(0,2)+'\n劍法'}function learnSweep(){if(jobProfile().tab!=='spear')return;if(spearPath.sweep||martialPoints<=0)return;martialPoints--;spearPath.sweep=1;equippedSpear='sweep';addItem('木柄長槍')}function sweep(){if(jobProfile().tab!=='spear')return;if(weaponType()!=='長槍'||sweepCD>0||p.attT>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;if(!spearPath.sweep||equippedSpear!=='sweep'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備橫掃'});return}const face=p.face;sweepCD=3.8;p.attT=.58;spearmanSweep=true;spearmanAttackFace=face;combo=0;comboT=0;shake=Math.max(shake,10);fx.push({x:p.x,y:p.y,t:.55,max:.55,sweep:true,face});const dmg=sectSkillDamage('sweep',32+atkBonus()+levelAtk()+spearStatAtk());let hits=0;enemies.forEach(e=>{let dx=(e.x-p.x)*face,dy=e.y-p.y;if(e.hp>0&&canDamageHuntTarget(e)&&Math.hypot(dx,dy)<=260&&Math.abs(Math.atan2(dy,dx))<=1.3){damageEnemy(e,dmg,face*110,.65);hits++}});gainProficiency('sweep',hits)}function fireRapidArrow(b){projectiles.push({x:p.x+b.face*32,y:p.y-8,dx:b.face,dy:0,speed:720,life:1.05,dmg:sectSkillDamage('rapid',b.dmg),rapidHits:rapidCastHits});fx.push({x:p.x+35*b.face,y:p.y-8,t:.18,max:.18,bow:true})}function rapidShot(){if(jobProfile().tab!=='bow'||weaponType()!=='弓')return;if(!bowPath.rapid||equippedBow!=='rapid'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備連射'});return}if(p.attT>0)return;skillCD=4;p.attT=.56;rangerRapid=true;rangerShotFace=p.face;combo=0;comboT=0;rapidCastHits=new Set();rapidBurst={face:p.face,dmg:9+atkBonus()+levelAtk()+agiAtk(),left:2,t:.14};fireRapidArrow(rapidBurst)}function expNeed(atLevel=level){const table=[0,100,130,160,200,240,290,350,420,500];return table[atLevel]||Math.round(500+(atLevel-9)*90)}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let score=0,win=false,gameOver=false,loot=null,skillCD=0,invuln=0,combo=0,comboT=0,shake=0,flash=0,bossSpawned=false,bossDefeated=false,comboPop=0,stage=1,mapId=1;let fx=[],projectiles=[];let bagOpen=false,statsOpen=false,martialOpen=false,inventory=[],equipped=null;let level=1,exp=0;let stats={strength:10,vitality:10,agility:10,inner:10},statPoints=0,martialPoints=0;let swordPath={yude:1,peidao:0,qidi:0};let martialTab='sword',bowPath={basic:1,rapid:0},equippedBow='basic',rapidBurst=null;let spearPath={sweep:0},equippedSpear=null,sweepCD=0;let lightPath={water:0,wolf:0},equippedLight=null,wolfDash=null;function wolfEquipped(){return lightPath.wolf>0&&equippedLight==='wolf'}function learnWolf(){if(!lightPath.water||lightPath.wolf||martialPoints<=0)return;martialPoints--;lightPath.wolf=1}function toggleWolf(){if(lightPath.wolf){equippedLight=wolfEquipped()?null:'wolf';wolfDash=null}}function waterEquipped(){return lightPath.water>0&&equippedLight==='water'}function learnWater(){if(lightPath.water||martialPoints<=0)return;martialPoints--;lightPath.water=1}function toggleWater(){if(lightPath.water){equippedLight=waterEquipped()?null:'water';wolfDash=null}}let equippedSword='yude',secondarySkill=null,secondaryCD=0;function swordName(){return equippedSword==='peidao'?'培道劍法':'育德劍法'}function equipSword(k){if(jobProfile().tab!=='sword')return;if(k==='yude'||(k==='peidao'&&swordPath.peidao))equippedSword=k}function learnRapid(){if(jobProfile().tab!=='bow')return;if(bowPath.rapid||martialPoints<=0)return;martialPoints--;bowPath.rapid=1;equippedBow='rapid';addItem('獵戶短弓')}function activeSkillLabel(){if(weaponType()==='長槍')return spearPath.sweep&&equippedSpear==='sweep'?'橫掃':'槍道';return weaponType()==='弓'?(bowPath.rapid&&equippedBow==='rapid'?'連射':'弓術'):swordName().slice(0,2)+'\n劍法'}function learnSweep(){if(jobProfile().tab!=='spear')return;if(spearPath.sweep||martialPoints<=0)return;martialPoints--;spearPath.sweep=1;equippedSpear='sweep';addItem('木柄長槍')}function sweep(){
+ if(jobProfile().tab!=='spear'||weaponType()!=='長槍'||sweepCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;
+ if(!spearPath.sweep||equippedSpear!=='sweep'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備橫掃'});return}
+ if(p.attT>0){bufferPlayerAttack(sweep);return;}
+ sweepCD=3.8;spearmanSweep=true;spearmanAttackFace=p.face;combo=0;comboT=0;
+ const dmg=sectSkillDamage('sweep',32+atkBonus()+levelAtk()+spearStatAtk());
+ startPlayerAttack('sweep',face=>{
+  shake=Math.max(shake,10);
+  fx.push({x:p.x,y:p.y,t:.35,max:.35,sweep:true,face});
+  gainProficiency('sweep',hitPlayerStrike('sweep',face,dmg,110,.65));
+ });
+}
+function fireRapidArrow(b){projectiles.push({x:p.x+b.face*32,y:p.y-8,dx:b.face,dy:0,speed:720,life:1.05,dmg:sectSkillDamage('rapid',b.dmg),rapidHits:rapidCastHits});fx.push({x:p.x+35*b.face,y:p.y-8,t:.18,max:.18,bow:true})}function rapidShot(){
+ if(jobProfile().tab!=='bow'||weaponType()!=='弓')return;
+ if(!bowPath.rapid||equippedBow!=='rapid'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備連射'});return;}
+ skillCD=4;rangerRapid=true;rangerShotFace=p.face;combo=0;comboT=0;
+ const dmg=9+atkBonus()+levelAtk()+agiAtk();
+ startPlayerAttack('rapid',face=>{
+  rapidCastHits=new Set();
+  rapidBurst={face,dmg,left:2,t:playerAttackTiming.rapid.interval};
+  fireRapidArrow(rapidBurst);
+ });
+}
+function expNeed(atLevel=level){const table=[0,100,130,160,200,240,290,350,420,500];return table[atLevel]||Math.round(500+(atLevel-9)*90)}
 function experienceToLevel(targetLevel){
  if(targetLevel<=level)return 0;
  let needed=-exp;
@@ -333,7 +356,7 @@ function makeStage(n){
 }
 let enemies=makeStage(1);
 let joy={id:null,cx:170,cy:560,x:170,y:560,dx:0,dy:0};let buttons=[{name:'攻擊',x:1100,y:570,r:66,type:'atk'},{name:'閃避',x:950,y:610,r:48,type:'dodge'},{name:'育德\n劍法',x:1030,y:450,r:54,type:'skill'},{name:'啟滌\n劍法',x:1165,y:420,r:45,type:'secondary'}];function pos(t){let r=c.getBoundingClientRect();return{x:(t.clientX-r.left)*W/r.width,y:(t.clientY-r.top)*H/r.height}}function hitBtn(q,b){return dist(q,b)<b.r+12}function updateJoy(){let dx=joy.x-joy.cx,dy=joy.y-joy.cy,d=Math.hypot(dx,dy),m=85;if(d>m){dx*=m/d;dy*=m/d;joy.x=joy.cx+dx;joy.y=joy.cy+dy}joy.dx=dx/m;joy.dy=dy/m}function resetJoy(){joy.id=null;joy.x=joy.cx;joy.y=joy.cy;joy.dx=joy.dy=0}
-function startStage(next){secondaryCD=0;stage=next;playerHurtT=0;wolfDash=null;classDodgeMove=null;sweepCD=0;win=false;gameOver=false;loot=null;groundDrops=[];skillCD=invuln=combo=comboT=shake=flash=comboPop=0;bossSpawned=bossDefeated=false;mapId=1;fx=[];projectiles=[];rapidBurst=null;p.x=310;p.y=390;p.hp=p.max;p.face=1;p.attT=p.dodgeT=0;enemies=makeStage(stage);resetJoy();finishRapidCast();
+function startStage(next){cancelPlayerAttack();secondaryCD=0;stage=next;playerHurtT=0;wolfDash=null;classDodgeMove=null;sweepCD=0;win=false;gameOver=false;loot=null;groundDrops=[];skillCD=invuln=combo=comboT=shake=flash=comboPop=0;bossSpawned=bossDefeated=false;mapId=1;fx=[];projectiles=[];rapidBurst=null;p.x=310;p.y=390;p.hp=p.max;p.face=1;p.attT=p.dodgeT=0;enemies=makeStage(stage);resetJoy();finishRapidCast();
   fx.push({x:W/2,y:170,t:1.15,max:1.15,map:true,name:stageLabel()});
   if(stage===chapterStages.length)spawnBoss();
 }
@@ -352,8 +375,8 @@ function restoreRegions(raw){const result={};for(const id of Object.keys(worldMa
 function ensureFieldBoss(id,list){if(id===11&&!list.some(e=>e.monsterId==='tideKeeper'))list.push(makeHuntingEnemy('tideKeeper',1010,245,32));if(id===10&&!list.some(e=>e.monsterId==='passWarden'))list.push(makeHuntingEnemy('passWarden',980,235,28));if(id===8&&!list.some(e=>e.monsterId==='frostBoss'))list.push(makeHuntingEnemy('frostBoss',900,230,21));if(id===9&&!list.some(e=>e.monsterId==='moonBoss'))list.push(makeHuntingEnemy('moonBoss',900,230,25));if(id===6&&!list.some(e=>rareBase(e.monsterId)==='pineWolf'))list.push(makeHuntingEnemy('pineWolf',780,530,12));if(id===7&&!list.some(e=>rareBase(e.monsterId)==='cliffGuard'))list.push(makeHuntingEnemy('cliffGuard',730,530,16));if(id===5&&!list.some(e=>e.monsterId==='fieldBoss'))list.push(makeHuntingEnemy('fieldBoss',900,230,12));if(id===7&&!list.some(e=>e.monsterId==='cliffBoss'))list.push(makeHuntingEnemy('cliffBoss',900,230,18));return list}
 function loadRegion(id){const a=regionStates[id],region=a?copyRegion(a):{enemies:makeHuntingArea(id),groundDrops:[]};ensureFieldBoss(id,region.enemies);return region}
 function enterMap2(){enterHuntingMap(2);persistCurrentCharacter()}
-function enterHuntingMap(id){if(!isHuntingMap(id))return;stopAutoHunt("離開原狩獵區");huntPanel=false;playerHurtT=0;wolfDash=null;classDodgeMove=null;mapId=id;win=false;gameOver=false;loot=null;groundDrops=[];bossSpawned=false;bossDefeated=false;fx=[];projectiles=[];rapidBurst=null;const region=loadRegion(id);enemies=region.enemies;groundDrops=region.groundDrops;p.x=260;p.y=410;p.face=1;p.attT=p.dodgeT=0;resetJoy();fx.push({x:W/2,y:170,t:1.4,max:1.4,map:true,name:worldMaps[id].name})}
-function enterVillage(){stopAutoHunt("離開狩獵區");huntPanel=false;mapId=3;win=gameOver=false;enemies=[];loot=null;groundDrops=[];projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;p.x=1080;p.y=410;p.attT=p.dodgeT=0;resetJoy()}
+function enterHuntingMap(id){if(!isHuntingMap(id))return;cancelPlayerAttack();stopAutoHunt("離開原狩獵區");huntPanel=false;playerHurtT=0;wolfDash=null;classDodgeMove=null;mapId=id;win=false;gameOver=false;loot=null;groundDrops=[];bossSpawned=false;bossDefeated=false;fx=[];projectiles=[];rapidBurst=null;const region=loadRegion(id);enemies=region.enemies;groundDrops=region.groundDrops;p.x=260;p.y=410;p.face=1;p.attT=p.dodgeT=0;resetJoy();fx.push({x:W/2,y:170,t:1.4,max:1.4,map:true,name:worldMaps[id].name})}
+function enterVillage(){cancelPlayerAttack();stopAutoHunt("離開狩獵區");huntPanel=false;mapId=3;win=gameOver=false;enemies=[];loot=null;groundDrops=[];projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;p.x=1080;p.y=410;p.attT=p.dodgeT=0;resetJoy()}
 function travelWorld(portal){if(offlineRecord||challengeRun||!portal||!worldMaps[mapId]?.portals?.includes(portal))return false;if(!portalUnlocked(portal)){
  chestNotice=portal.lockedLabel||'向秦遠回報玄月秘聞後開放';chestNoticeT=3;resetJoy();return false;
  }captureRegion();finishRapidCast();if(portal.to===3)enterVillage();else if(isHuntingMap(portal.to))enterHuntingMap(portal.to);else return false;p.x=portal.arrivalX;p.y=portal.arrivalY;persistCurrentCharacter();return true}
@@ -1197,15 +1220,89 @@ function damageEnemy(e,dmg,kb,down){if(e.hp<=0||e.returning||!canDamageHuntTarge
  }else if(e.monsterId==='passWarden'){if(Math.random()<.08)queueDrop({x:e.x,y:e.y,name:'落星玄符',source:'pass-warden',quality:{tier:5,atk:0,def:3},boss:false,picked:false});}else if(e.monsterId==='cliffBoss'){if(Math.random()<.18)queueDrop({x:e.x,y:e.y,name:cliffWeapons[playerJob],quality:{tier:4,atk:2,def:0},boss:false,picked:false})}else if(e.boss){bossDefeated=true;loot=makeNamedLoot(e,true)}else if(!huntSession&&mapId>=6&&mapId<=9&&Math.random()<(mapId===9?.008:mapId===8?.015:.035)){const name=regionalDrop(mapId);queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:0,def:1},boss:false,picked:false})}else if(Math.random()<profile.dropRate)queueDrop(makeNamedLoot(e,false));
  if(questStates[firstCommissionId]?.progress!==firstProgress)persistCurrentCharacter();
  }}
-function shootBow(){p.attT=.42;rangerRapid=false;combo=0;comboT=0;let targets=enemies.filter(e=>e.hp>0&&canDamageHuntTarget(e)),target=null,best=9999;targets.forEach(e=>{let dx=e.x-p.x;if(dx*p.face>-20){let d=dist(p,e);if(d<best&&d<650){best=d;target=e}}});let dx=p.face,dy=0;if(target){dx=target.x-p.x;dy=target.y-p.y;let d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;p.face=dx>=0?1:-1}rangerShotFace=p.face;projectiles.push({x:p.x+p.face*32,y:p.y-8,dx,dy,speed:720,life:1.05,dmg:9+atkBonus()+levelAtk()+agiAtk()});fx.push({x:p.x+35*p.face,y:p.y-8,t:.18,max:.18,bow:true})}
-function spearAttack(){p.attT=.48;spearmanSweep=false;spearmanAttackFace=p.face;combo=0;comboT=0;fx.push({x:p.x,y:p.y,t:.35,max:.35,spear:true,face:p.face});let dmg=15+atkBonus()+levelAtk()+spearStatAtk();enemies.forEach(e=>{let front=(e.x-p.x)*p.face;if(e.hp>0&&canDamageHuntTarget(e)&&front>-20&&front<190&&Math.abs(e.y-p.y)<95)damageEnemy(e,dmg,p.face*48,.25)})}
-function attack(){if(p.attT>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;if(weaponType()==='弓'){shootBow();return}if(weaponType()==='長槍'){spearAttack();return}combo=0;comboT=0;comboPop=0;p.attT=.2;swordAttackStage=1;swordAttackFace=p.face;fx.push({x:p.x,y:p.y,t:.2,max:.2,big:false,face:p.face});const range=98,dmg=13+atkBonus()+levelAtk()+strAtk();enemies.forEach(e=>{if(e.hp>0&&canDamageHuntTarget(e)&&Math.abs(e.y-p.y)<72&&((e.x-p.x)*p.face)>-15&&Math.abs(e.x-p.x)<range)damageEnemy(e,dmg,p.face*32,.13)})}function secondaryConfig(){return playerJob==='劍俠'?{key:'qidi',path:swordPath,prior:'peidao',label:'啟滌\n劍法'}:playerJob==='遊俠'?{key:'cloud',path:bowPath,prior:'rapid',label:'穿雲箭'}:{key:'thrust',path:spearPath,prior:'sweep',label:'破陣突刺'}}
+function shootBow(){
+ rangerRapid=false;combo=0;comboT=0;
+ rangerShotFace=p.face;
+ const dmg=9+atkBonus()+levelAtk()+agiAtk();
+ startPlayerAttack('bow',face=>{
+  let target=null,best=650;
+  for(const enemy of enemies){
+   const distance=dist(p,enemy);
+   if(enemy.hp>0&&!enemy.returning&&canDamageHuntTarget(enemy)&&(enemy.x-p.x)*face>=-20&&distance<best){
+    best=distance;target=enemy;
+   }
+  }
+  const dx=target?(target.x-p.x)/(best||1):face;
+  const dy=target?(target.y-p.y)/(best||1):0;
+  projectiles.push({x:p.x+face*32,y:p.y-8,dx,dy,speed:720,life:1.05,dmg});
+  fx.push({x:p.x+35*face,y:p.y-8,t:.18,max:.18,bow:true});
+ });
+}
+function attack(){
+ if(p.hp<=0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen||offlineRecord)return;
+ if(p.attT>0){bufferPlayerAttack(attack);return;}
+ if(weaponType()==='弓'){shootBow();return;}
+ combo=0;comboT=0;comboPop=0;
+ if(weaponType()==='長槍'){
+  spearmanSweep=false;spearmanAttackFace=p.face;
+  const dmg=15+atkBonus()+levelAtk()+spearStatAtk();
+  startPlayerAttack('spear',face=>{
+   fx.push({x:p.x,y:p.y,t:.26,max:.26,spear:true,face});
+   hitPlayerStrike('spear',face,dmg,48,.25);
+  });
+  return;
+ }
+ const move=swordBasicSequence[0];
+ swordAttackStage=1;swordAttackFace=p.face;
+ const dmg=13+atkBonus()+levelAtk()+strAtk();
+ startPlayerAttack(move,face=>{
+  fx.push({x:p.x,y:p.y,t:.12,max:.12,big:false,face});
+  hitPlayerStrike(move,face,dmg,32,.13);
+ });
+}
+function secondaryConfig(){return playerJob==='劍俠'?{key:'qidi',path:swordPath,prior:'peidao',label:'啟滌\n劍法'}:playerJob==='遊俠'?{key:'cloud',path:bowPath,prior:'rapid',label:'穿雲箭'}:{key:'thrust',path:spearPath,prior:'sweep',label:'破陣突刺'}}
 function secondaryReady(){const a=secondaryConfig();return !a.path[a.key]&&!!a.path[a.prior]&&martialGrowth[a.prior].level>=3&&level>=8&&martialPoints>=2}
 function learnSecondary(){if(!secondaryReady())return false;const a=secondaryConfig();martialPoints-=2;a.path[a.key]=1;secondarySkill=a.key;return true}
 function toggleSecondary(){const k=secondaryConfig().key;if(isLearnedMartial(k))secondarySkill=secondarySkill===k?null:k}
-function castSecondary(){const k=secondaryConfig().key;if(p.hp<=0||secondarySkill!==k||!isLearnedMartial(k)||!canEquipWeapon(equipped)||secondaryCD>0||p.attT>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3)return false;const bonus=atkBonus()+levelAtk()+3*(martialGrowth[k].level-1);let hits=0;secondaryCD=k==='cloud'?5.5:k==='thrust'?5:6;p.attT=.6;if(k==='cloud'){rangerRapid=true;rangerShotFace=p.face;projectiles.push({x:p.x+p.face*32,y:p.y-8,dx:p.face,dy:0,speed:850,life:.8,dmg:highDamage(k,42+bonus+agiAtk()),pierceHits:new Set()});return true}if(k==='thrust'){spearmanSweep=true;spearmanAttackFace=p.face;fx.push({x:p.x,y:p.y,t:.55,max:.55,sweep:true,face:p.face});}else{swordAttackStage=5;swordAttackFace=p.face;fx.push({x:p.x,y:p.y,t:.6,max:.6,skill:true,peidao:true,face:p.face});}for(const e of enemies){if(e.hp>0&&!e.returning&&canDamageHuntTarget(e)&&(e.x-p.x)*p.face>=0&&(k==='thrust'?Math.abs(e.y-p.y)<55&&dist(p,e)<290:dist(p,e)<330)){damageEnemy(e,highDamage(k,k==='thrust'?52+bonus+spearStatAtk()+Math.floor(monsterProfile(e).defense*.5):58+bonus+innerAtk()),p.face*110,.65);hits++}}gainProficiency(k,hits);return true}
-function skill(){if(p.hp<=0||p.attT>0||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3||!canEquipWeapon(equipped))return;if(weaponType()==='長槍'){sweep();return}if(skillCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;if(weaponType()==='弓'){rapidShot();return}if(weaponType()!=='劍'){fx.push({x:p.x,y:p.y,t:.8,max:.8,needSword:true});return}let advanced=equippedSword==='peidao'&&swordPath.peidao>0,face=p.face;skillCD=advanced?3.6:2.8;p.attT=advanced?.52:.44;swordAttackStage=advanced?5:4;swordAttackFace=face;shake=10;fx.push({x:p.x,y:p.y,t:advanced?.6:.5,max:advanced?.6:.5,skill:true,peidao:advanced,face});let swordBonus=(swordPath.yude-1)*3,range=advanced?270:205;let hits=0;enemies.forEach(e=>{let front=(e.x-p.x)*face;if(e.hp>0&&canDamageHuntTarget(e)&&front>=0&&dist(p,e)<range){damageEnemy(e,sectSkillDamage(advanced?'peidao':'yude',(advanced?40:28)+swordBonus+atkBonus()+levelAtk()+Math.floor(strAtk()*.5)+innerAtk()),face*(advanced?145:120),advanced?.9:.78);hits++}});gainProficiency(advanced?'peidao':'yude',hits)}let classDodgeMove=null;
-function dodge(){if(p.dodgeT<=0&&!win&&!gameOver&&!bagOpen&&!statsOpen&&!martialOpen){p.dodgeT=.32;invuln=.38;swordDodgeFace=p.face;const fromX=p.x,water=waterEquipped();wolfDash=null;
+function castSecondary(){
+ const k=secondaryConfig().key;
+ if(p.hp<=0||secondarySkill!==k||!isLearnedMartial(k)||!canEquipWeapon(equipped)||secondaryCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3||offlineRecord)return false;
+ if(p.attT>0)return bufferPlayerAttack(castSecondary);
+ const bonus=atkBonus()+levelAtk()+3*(martialGrowth[k].level-1);
+ secondaryCD=k==='cloud'?5.5:k==='thrust'?5:6;
+ if(k==='cloud'){rangerRapid=true;rangerShotFace=p.face;}
+ else if(k==='thrust'){spearmanSweep=true;spearmanAttackFace=p.face;}
+ else{swordAttackStage=5;swordAttackFace=p.face;}
+ startPlayerAttack(k,face=>{
+  if(k==='cloud'){
+   projectiles.push({x:p.x+face*32,y:p.y-8,dx:face,dy:0,speed:850,life:.8,dmg:highDamage(k,42+bonus+agiAtk()),pierceHits:new Set()});
+   return;
+  }
+  const spear=k==='thrust';
+  fx.push({x:p.x,y:p.y,t:.42,max:.42,face,...(spear?{sweep:true}:{skill:true,peidao:true})});
+  const hits=hitPlayerStrike(k,face,e=>highDamage(k,spear?52+bonus+spearStatAtk()+Math.floor(monsterProfile(e).defense*.5):58+bonus+innerAtk()),110,.65);
+  gainProficiency(k,hits);
+ });
+ return true;
+}
+function skill(){
+ if(p.hp<=0||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3||!canEquipWeapon(equipped)||offlineRecord)return;
+ if(weaponType()==='長槍'){sweep();return;}
+ if(skillCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;
+ if(p.attT>0){bufferPlayerAttack(skill);return;}
+ if(weaponType()==='弓'){rapidShot();return;}
+ const advanced=equippedSword==='peidao'&&swordPath.peidao>0;
+ const move=advanced?'peidao':'yude';
+ skillCD=advanced?3.6:2.8;swordAttackStage=advanced?5:4;swordAttackFace=p.face;
+ const dmg=sectSkillDamage(move,(advanced?40:28)+(swordPath.yude-1)*3+atkBonus()+levelAtk()+Math.floor(strAtk()*.5)+innerAtk());
+ startPlayerAttack(move,face=>{
+  shake=10;
+  fx.push({x:p.x,y:p.y,t:.42,max:.42,skill:true,peidao:advanced,face});
+  gainProficiency(move,hitPlayerStrike(move,face,dmg,advanced?145:120,advanced?.9:.78));
+ });
+}
+let classDodgeMove=null;
+function dodge(){if(p.dodgeT<=0&&!win&&!gameOver&&!bagOpen&&!statsOpen&&!martialOpen){cancelPlayerAttack();rapidBurst=null;p.dodgeT=.32;invuln=.38;swordDodgeFace=p.face;const fromX=p.x,water=waterEquipped();wolfDash=null;
   if(playerJob==='武者'||playerJob==='遊俠'){
     const wolf=wolfEquipped(),distance=wolf?136:85*(water?1.2:1);
     const input=Math.hypot(joy.dx,joy.dy);
@@ -1250,7 +1347,7 @@ const playerHurtDuration=.18;
 let playerHurtT=0,playerHurtFace=1;
 function hurtPlayer(damage,immunity){
   const loss=Math.min(Math.max(0,p.hp),Math.max(1,Math.ceil((realmManualDefense(damage)-gearBonus('def')-itemStat(equipped,'def'))*(1-specialTotal('guard')/100))));
-  p.hp-=loss;if(loss>0)fx.push({x:p.x,y:p.y-95,t:.85,max:.85,damage:true,playerDamage:true,value:loss});
+  p.hp-=loss;if(loss>0){cancelPlayerAttack();rapidBurst=null;}if(loss>0)fx.push({x:p.x,y:p.y-95,t:.85,max:.85,damage:true,playerDamage:true,value:loss});
   invuln=immunity;
   playerHurtT=playerHurtDuration;
   playerHurtFace=p.face;
@@ -1265,15 +1362,7 @@ function loop(now){
 }
 function update(dt){if(offlineRecord)return;potionCD=Math.max(0,potionCD-dt);if(npcDialogue||shopOpen||questOpen||sectOpen)return;if(inventory.length)normalizeEquippedWeapon();if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||huntPanel||challengePanel||challengeRun?.phase==="result")return;tickHuntingRespawn(dt);chestNoticeT=Math.max(0,chestNoticeT-dt);p.attT=Math.max(0,p.attT-dt);p.dodgeT=Math.max(0,p.dodgeT-dt);playerHurtT=Math.max(0,playerHurtT-dt);invuln=Math.max(0,invuln-dt);secondaryCD=Math.max(0,secondaryCD-dt);skillCD=Math.max(0,skillCD-dt);sweepCD=Math.max(0,sweepCD-dt);comboT=Math.max(0,comboT-dt);comboPop=Math.max(0,comboPop-dt);shake=Math.max(0,shake-28*dt);flash=Math.max(0,flash-dt);if(comboT===0)combo=0;fx.forEach(f=>f.t-=dt);fx=fx.filter(f=>f.t>0);let [dx,dy]=huntSession?autoHuntDirection(dt):[joy.dx,joy.dy];const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}if(Math.abs(dx)>.08)p.face=Math.sign(dx);const classDodging=!!classDodgeMove;
   if(classDodgeMove)advanceClassDodgeMove();
-  const wolfMoving=!!wolfDash;if(wolfDash){if(!wolfEquipped())wolfDash=null;else{const step=Math.min(wolfDash.remaining,wolfDash.speed*dt),before=p.x,face=wolfDash.face;p.x=clamp(p.x+face*step,70,1210);wolfDash.remaining-=step;fx.push({x:(before+p.x)/2,y:p.y,t:.3,max:.3,wolfTrail:true,face});if(wolfDash.remaining<=.00001||p.x===70||p.x===1210)wolfDash=null}}if(p.attT<=0&&!wolfMoving&&!classDodging){const moveSpeed=p.speed*(waterEquipped()?1.12:1)*tideFooting(p);p.x=clamp(p.x+dx*moveSpeed*dt,70,1210);p.y=clamp(p.y+dy*moveSpeed*.72*dt,185,555)}keepOnRoad(p,33,70,1210);if(rapidBurst){rapidBurst.t-=dt;while(rapidBurst&&rapidBurst.t<=0){if(p.dodgeT>0||weaponType()!=='弓'){rapidBurst=null;break}fireRapidArrow(rapidBurst);rapidBurst.left--;rapidBurst.t+=.14;if(rapidBurst.left===0)rapidBurst=null}}projectiles.forEach(a=>{a.x+=a.dx*a.speed*dt;a.y+=a.dy*a.speed*dt;a.life-=dt;if(a.life<=0)return;
-  if(a.enemy){
-    if(dist(a,p)<29){
-      if(invuln<=0)hurtPlayer(a.dmg,.45);
-      a.life=0;
-    }
-    return;
-  }
-  if(a.life>0){for(const e of enemies){if(e.hp>0&&!e.returning&&canDamageHuntTarget(e)&&dist(a,e)<42){if(a.pierceHits){if(a.pierceHits.has(e)||e.returning)continue;a.pierceHits.add(e);damageEnemy(e,a.dmg,a.dx*25,.08);if(a.pierceHits.size===1)gainProficiency('cloud',1);else if(a.pierceHits.size===2)addProficiency('cloud',2);continue}if(a.rapidHits)a.rapidHits.add(e);damageEnemy(e,a.dmg,a.dx*25,.08);a.life=0;break}}}});projectiles=projectiles.filter(a=>a.life>0&&a.x>-30&&a.x<W+30&&a.y>120&&a.y<620);if(rapidCastHits&&!rapidBurst&&!projectiles.some(a=>a.rapidHits===rapidCastHits))finishRapidCast();enemies.forEach(e=>{if(e.hp<=0)return;e.cd=Math.max(0,e.cd-dt);e.down=Math.max(0,e.down-dt);e.hit=Math.max(0,e.hit-dt);e.artStrike=Math.max(0,(e.artStrike||0)-dt);if(!huntingAI(e,dt))return;if(e.monsterId==='realmKeeper'&&(challengeRun?.shield||challengeRun?.ring))return;if(e.archer){updateBanditArcher(e,dt);return}if((e.boss||(e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf')&&e.chargeT>0){e.chargeT=Math.max(0,e.chargeT-dt);e.x=clamp(e.x+e.chargeDX*520*dt,55,1225);e.y=clamp(e.y+e.chargeDY*390*dt,180,560);if(!e.chargeHit&&dist(p,e)<75){e.chargeHit=true;if(invuln<=0){hurtPlayer(e.monsterId==='passWarden'?55:e.monsterId==='moonBoss'?52:e.monsterId==='frostBoss'?44:e.monsterId==='rarePine'?29:rareBase(e.monsterId)==='pineWolf'?23:e.monsterId==='moonCaptain'?45:e.monsterId==='commander'?25:e.monsterId==='cliffBoss'?(cliffEnraged(e)?38:32):22,.55);p.x=clamp(p.x+e.chargeDX*75,70,1210);p.y=clamp(p.y+e.chargeDY*50,185,555);shake=10}else fx.push({x:p.x,y:p.y,t:.45,max:.45,dodged:true})}return}if((e.boss||(e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf')&&e.chargeWarn>0){let before=e.chargeWarn;e.chargeWarn=Math.max(0,e.chargeWarn-dt);if(before>0&&e.chargeWarn===0)beginCharge(e);return}if(e.warn>0){let before=e.warn;e.warn=Math.max(0,e.warn-dt);if((e.boss||(e.monsterId==='sentinel'||e.monsterId==='moonGuard')||rareBase(e.monsterId)==='cliffGuard')&&before>0&&e.warn===0){if(e.volleyPending){e.volleyPending=false;bossVolley(e)}else bossHeavy(e);}return}if(e.down>0||e.hit>0)return;let d=dist(p,e),spd=e.boss?82:rareBase(e.monsterId)==='pineWolf'?175:e.monsterId==='raider'?145:rareBase(e.monsterId)==='cliffGuard'?75:105;if(d>(e.boss?(bossPhase(e)>=2&&e.nextMove===2?280:95):70)){e.x+=(p.x-e.x)/d*spd*dt;e.y+=(p.y-e.y)/d*(e.boss?68:82)*dt}else if(e.cd<=0){if((e.monsterId==='sentinel'||e.monsterId==='moonGuard')||rareBase(e.monsterId)==='cliffGuard'){e.warn=rareBase(e.monsterId)==='cliffGuard'?1:.75;e.cd=1.8;}else if((e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf'){startCharge(e);}else if(e.boss){const phase=bossPhase(e);if(e.nextMove===2&&phase>=2){e.volleyPending=true;e.volleyAngle=Math.atan2(p.y-e.y,p.x-e.x);e.warn=.9;e.cd=phase===3?1.15:1.7;e.nextMove=0}else if(e.nextMove===1){startCharge(e);e.nextMove=phase>=2?2:0}else{e.warn=phase===3?.6:phase===2?.7:.85;e.cd=phase===3?1.1:phase===2?1.35:1.6;e.artFace=p.x<e.x?-1:1;e.nextMove=1}}else{e.cd=e.monsterId==='raider'?.8:1.15;e.artStrike=.24;e.artFace=p.x<e.x?-1:1;if(invuln<=0){hurtPlayer(monsterProfile(e).attack,.45);p.x+=(p.x>=e.x?1:-1)*28;shake=5}}}});
+  const wolfMoving=!!wolfDash;if(wolfDash){if(!wolfEquipped())wolfDash=null;else{const step=Math.min(wolfDash.remaining,wolfDash.speed*dt),before=p.x,face=wolfDash.face;p.x=clamp(p.x+face*step,70,1210);wolfDash.remaining-=step;fx.push({x:(before+p.x)/2,y:p.y,t:.3,max:.3,wolfTrail:true,face});if(wolfDash.remaining<=.00001||p.x===70||p.x===1210)wolfDash=null}}if(p.attT<=0&&!wolfMoving&&!classDodging){const moveSpeed=p.speed*(waterEquipped()?1.12:1)*tideFooting(p);p.x=clamp(p.x+dx*moveSpeed*dt,70,1210);p.y=clamp(p.y+dy*moveSpeed*.72*dt,185,555)}keepOnRoad(p,33,70,1210);if(rapidBurst){rapidBurst.t-=dt;while(rapidBurst&&rapidBurst.t<=0){if(p.dodgeT>0||weaponType()!=='弓'){rapidBurst=null;break}fireRapidArrow(rapidBurst);rapidBurst.left--;rapidBurst.t+=playerAttackTiming.rapid.interval;if(rapidBurst.left===0)rapidBurst=null}}advanceProjectiles(dt);resolvePlayerAttack(dt);flushPlayerAttackBuffer();if(rapidCastHits&&!rapidBurst&&!projectiles.some(a=>a.rapidHits===rapidCastHits))finishRapidCast();enemies.forEach(e=>{if(e.hp<=0)return;e.cd=Math.max(0,e.cd-dt);e.down=Math.max(0,e.down-dt);e.hit=Math.max(0,e.hit-dt);e.artStrike=Math.max(0,(e.artStrike||0)-dt);if(!huntingAI(e,dt))return;if(e.monsterId==='realmKeeper'&&(challengeRun?.shield||challengeRun?.ring))return;if(e.archer){updateBanditArcher(e,dt);return}if((e.boss||(e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf')&&e.chargeT>0){e.chargeT=Math.max(0,e.chargeT-dt);e.x=clamp(e.x+e.chargeDX*520*dt,55,1225);e.y=clamp(e.y+e.chargeDY*390*dt,180,560);if(!e.chargeHit&&dist(p,e)<75){e.chargeHit=true;if(invuln<=0){hurtPlayer(e.monsterId==='passWarden'?55:e.monsterId==='moonBoss'?52:e.monsterId==='frostBoss'?44:e.monsterId==='rarePine'?29:rareBase(e.monsterId)==='pineWolf'?23:e.monsterId==='moonCaptain'?45:e.monsterId==='commander'?25:e.monsterId==='cliffBoss'?(cliffEnraged(e)?38:32):22,.55);p.x=clamp(p.x+e.chargeDX*75,70,1210);p.y=clamp(p.y+e.chargeDY*50,185,555);shake=10}else fx.push({x:p.x,y:p.y,t:.45,max:.45,dodged:true})}return}if((e.boss||(e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf')&&e.chargeWarn>0){let before=e.chargeWarn;e.chargeWarn=Math.max(0,e.chargeWarn-dt);if(before>0&&e.chargeWarn===0)beginCharge(e);return}if(e.warn>0){let before=e.warn;e.warn=Math.max(0,e.warn-dt);if((e.boss||(e.monsterId==='sentinel'||e.monsterId==='moonGuard')||rareBase(e.monsterId)==='cliffGuard')&&before>0&&e.warn===0){if(e.volleyPending){e.volleyPending=false;bossVolley(e)}else bossHeavy(e);}return}if(e.down>0||e.hit>0)return;let d=dist(p,e),spd=e.boss?82:rareBase(e.monsterId)==='pineWolf'?175:e.monsterId==='raider'?145:rareBase(e.monsterId)==='cliffGuard'?75:105;if(d>(e.boss?(bossPhase(e)>=2&&e.nextMove===2?280:95):70)){e.x+=(p.x-e.x)/d*spd*dt;e.y+=(p.y-e.y)/d*(e.boss?68:82)*dt}else if(e.cd<=0){if((e.monsterId==='sentinel'||e.monsterId==='moonGuard')||rareBase(e.monsterId)==='cliffGuard'){e.warn=rareBase(e.monsterId)==='cliffGuard'?1:.75;e.cd=1.8;}else if((e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf'){startCharge(e);}else if(e.boss){const phase=bossPhase(e);if(e.nextMove===2&&phase>=2){e.volleyPending=true;e.volleyAngle=Math.atan2(p.y-e.y,p.x-e.x);e.warn=.9;e.cd=phase===3?1.15:1.7;e.nextMove=0}else if(e.nextMove===1){startCharge(e);e.nextMove=phase>=2?2:0}else{e.warn=phase===3?.6:phase===2?.7:.85;e.cd=phase===3?1.1:phase===2?1.35:1.6;e.artFace=p.x<e.x?-1:1;e.nextMove=1}}else{e.cd=e.monsterId==='raider'?.8:1.15;e.artStrike=.24;e.artFace=p.x<e.x?-1:1;if(invuln<=0){hurtPlayer(monsterProfile(e).attack,.45);p.x+=(p.x>=e.x?1:-1)*28;shake=5}}}});
   if(mapId===1){
     keepOnRoad(p,33,70,1210);
     for(const enemy of enemies){
@@ -2285,7 +2374,7 @@ function resetA459NewCharacter(name,job){
 }
 window.jianghuGame = {
  setVisualSex(sex){a459VisualSex=sex==='女'?'女':'男';},
- pauseHunting(reason){stopAutoHunt(reason);huntPanel=false;},
+ pauseHunting(reason){stopAutoHunt(reason);cancelPlayerAttack();rapidBurst=null;huntPanel=false;},
  resetNewCharacter(name,job){offlineRecord=null;offlineNotice="";offlineConfirm=false;challengeRun=null;challengePanel=false;challengeNotice="";realmDifficulty=0;realmTraining=restoreRealmTraining();huntSettings=restoreHuntSettings();lastHunt=null;resetA459NewCharacter(name,job);},
  startRendering() { fit(); requestAnimationFrame(loop); },
  snapshot() {
@@ -2311,6 +2400,7 @@ window.jianghuGame = {
   return index < 0 ? null : index + 1;
  },
  restore(save) {
+  cancelPlayerAttack();
   offlineRecord=restoreOfflineRecord(save.offlineRecord,save.mapId);offlineNotice="";offlineConfirm=false;
   challengeRun=null;challengePanel=false;challengeNotice="";
   stopAutoHunt("重新載入");realmDifficulty=0;realmTraining=restoreRealmTraining(save.realmTraining);huntPanel=false;huntNotice="";huntSettings=restoreHuntSettings(save.huntSettings);lastHunt=restoreHuntReport(save.lastHunt);

@@ -162,7 +162,16 @@ function drawSpecialEnemyPreview(enemy){
  ctx.save();ctx.strokeStyle='#ff6154';ctx.fillStyle='#ff46352b';ctx.lineWidth=4;
  ctx.translate(enemy.x,enemy.y);
  if(action.id==='bossCharge'){
-  ctx.rotate(action.angle);ctx.fillRect(0,-54,360,108);ctx.strokeRect(0,-54,360,108);
+  const {speed,dash,radius}=enemyMoves.bossCharge;
+  const x=Math.cos(action.angle)*speed*dash;
+  const y=Math.sin(action.angle)*speed*dash*.82;
+  const length=Math.hypot(x,y);
+  ctx.rotate(Math.atan2(y,x));
+  ctx.beginPath();
+  ctx.moveTo(0,-radius);ctx.lineTo(length,-radius);
+  ctx.arc(length,0,radius,-Math.PI/2,Math.PI/2);
+  ctx.lineTo(0,radius);ctx.arc(0,0,radius,Math.PI/2,3*Math.PI/2);
+  ctx.closePath();ctx.fill();ctx.stroke();
  }else{
   ctx.beginPath();
   if(action.id==='bossVolley'){

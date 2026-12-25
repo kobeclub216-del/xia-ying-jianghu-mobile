@@ -93,6 +93,12 @@ async function run(){
       const plain=enemySpecialPreview(boss)===null;
       startEnemyMove(boss,'bossHeavy');
       const special=enemySpecialPreview(boss)?.id==='bossHeavy';
+      startEnemyMove(boss,'bossCharge');
+      const radii=[];
+      const drawArc=ctx.arc;
+      ctx.arc=(x,y,radius)=>radii.push(radius);
+      try{drawSpecialEnemyPreview(boss);}finally{ctx.arc=drawArc;}
+      const chargeRadius=radii.length===2&&radii.every(radius=>radius===enemyMoves.bossCharge.radius);
       resetEnemyAttacks([boss,guard]);
       const cleared=!enemyActions.has(boss)&&boss.warn===0;
       const scout=makeHuntingEnemy('raider',500,410,13);
@@ -107,7 +113,7 @@ async function run(){
       const healthy=chooseEnemyMove(boss,270,2)==='bossCharge';
       boss.hp=boss.max/2;
       const phaseVolley=chooseEnemyMove(boss,270,2)==='bossVolley';
-      return {held,dodgedByPosition,spearHit,defended,flanked,plain,special,cleared,secondHit,healthy,phaseVolley};
+      return {held,dodgedByPosition,spearHit,defended,flanked,plain,special,chargeRadius,cleared,secondHit,healthy,phaseVolley};
      })()`);
      assert.ok(Object.values(moves).every(Boolean),JSON.stringify(moves));
      console.log('AI lock, pike, double slash, guard flank, boss warning policy and phases passed');

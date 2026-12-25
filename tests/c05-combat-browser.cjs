@@ -65,6 +65,53 @@ async function run(){
      return [inside,p.hp<hp,projectiles.length];
     })()`);
     assert.deepEqual(collision,[.3,true,0]);
+    if(job==='劍俠'){
+     const moves=await check(`(()=>{
+      enterHuntingMap(8);
+      p.x=500;p.y=410;p.hp=p.max;invuln=0;
+      const slash=makeHuntingEnemy('bandit',440,410,13);
+      startEnemyMove(slash,'slash');
+      const windup=enemyActions.get(slash);
+      const hp=p.hp;
+      advanceEnemyMove(slash,windup,.20);
+      const held=p.hp===hp&&enemySpecialPreview(slash)===null;
+      p.x=380;
+      advanceEnemyMove(slash,windup,.2);
+      const dodgedByPosition=p.hp===hp;
+      p.x=560;
+      const spear=makeHuntingEnemy('sentinel',430,410,15);
+      startEnemyMove(spear,'pike');
+      advanceEnemyMove(spear,enemyActions.get(spear),.49);
+      const spearHit=p.hp<hp;
+      const guard=makeHuntingEnemy('moonGuard',500,410,22);
+      p.x=570;startEnemyMove(guard,'counter');
+      const defended=enemyGuardDamage(guard,100)===63;
+      p.x=430;
+      const flanked=enemyGuardDamage(guard,100)===100;
+      const boss=makeHuntingEnemy('moonBoss',500,410,25);
+      startEnemyMove(boss,'bossSlash');
+      const plain=enemySpecialPreview(boss)===null;
+      startEnemyMove(boss,'bossHeavy');
+      const special=enemySpecialPreview(boss)?.id==='bossHeavy';
+      resetEnemyAttacks([boss,guard]);
+      const cleared=!enemyActions.has(boss)&&boss.warn===0;
+      const scout=makeHuntingEnemy('raider',500,410,13);
+      p.x=560;p.hp=p.max;invuln=0;
+      startEnemyMove(scout,'quick');
+      const quick=enemyActions.get(scout);
+      advanceEnemyMove(scout,quick,.3);
+      const afterFirst=p.hp;
+      invuln=0;
+      advanceEnemyMove(scout,quick,.37);
+      const secondHit=afterFirst<p.max&&p.hp<afterFirst;
+      const healthy=chooseEnemyMove(boss,270,2)==='bossCharge';
+      boss.hp=boss.max/2;
+      const phaseVolley=chooseEnemyMove(boss,270,2)==='bossVolley';
+      return {held,dodgedByPosition,spearHit,defended,flanked,plain,special,cleared,secondHit,healthy,phaseVolley};
+     })()`);
+     assert.ok(Object.values(moves).every(Boolean),JSON.stringify(moves));
+     console.log('AI lock, pike, double slash, guard flank, boss warning policy and phases passed');
+    }
     assert.deepEqual(errors,[]);
     console.log(job+' windup, one directional hit, skill, dodge, transition and swept collision passed');
    }finally{await context.close();}

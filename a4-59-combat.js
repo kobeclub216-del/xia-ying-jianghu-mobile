@@ -93,14 +93,14 @@ function advanceProjectiles(dt){
     if(entry===Infinity)continue;
     if(arrow.pierceHits){
      arrow.pierceHits.add(enemy);
-     damageEnemy(enemy,arrow.dmg,arrow.dx*25,.08);
+     damageEnemy(enemy,arrow.dmg,arrow.dx*25,.08,arrow);
      if(arrow.pierceHits.size===1)gainProficiency('cloud',1);
      else if(arrow.pierceHits.size===2)addProficiency('cloud',2);
     }else if(entry<best){first=enemy;best=entry;}
    }
    if(first){
     if(arrow.rapidHits)arrow.rapidHits.add(first);
-    damageEnemy(first,arrow.dmg,arrow.dx*25,.08);
+    damageEnemy(first,arrow.dmg,arrow.dx*25,.08,arrow);
     arrow.life=0;
    }
   }

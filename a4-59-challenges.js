@@ -37,6 +37,7 @@ function startFieldChallenge(){
  if(config.seals&&!realmUnlocked()){challengeNotice='請先回報落星防線';return false;}
  if(level<config.minLevel){challengeNotice='需要 Lv.'+config.minLevel;return false;}
  clearHuntAttacks();
+ resetEnemyAttacks(enemies);
  challengeRun={config,phase:'wave',waveIndex:0,reserve:false,reward:null,field:{
   x:p.x,y:p.y,enemies,groundDrops,loot,bossSpawned,bossDefeated
  }};
@@ -79,6 +80,7 @@ function advanceFieldChallenge(dt=0){
  projectiles=[];rapidBurst=null;finishRapidCast();resetJoy();
 }
 function leaveFieldChallenge(notice=''){
+ cancelPlayerAttack();
  const field=challengeRun?.field;
  if(!field)return;
  ({enemies,groundDrops,loot,bossSpawned,bossDefeated}=field);

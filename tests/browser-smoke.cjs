@@ -6,7 +6,7 @@ async function run() {
     executablePath: process.env.GAME_TEST_CHROMIUM || undefined
   });
   const context = await browser.newContext({
-    viewport: {width: 844, height: 390}, isMobile: true, hasTouch: true
+    viewport: {width:Number(process.env.GAME_TEST_WIDTH||844),height:Number(process.env.GAME_TEST_HEIGHT||390)}, isMobile: true, hasTouch: true
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -227,7 +227,7 @@ async function run() {
     await value('enemies=[makeHuntingEnemy("bandit",p.x+40,p.y,5)]; enemies[0].down=10');
     const hp = await value('enemies[0].hp');
     await tap(1100, 570);
-    assert.ok(await value('enemies[0].hp') < hp, 'basic attack damages the target');
+    await page.waitForFunction(before=>enemies[0].hp<before,hp);
     assert.ok(await value('inventory.includes(equipped)'), 'starter weapon is equipped');
     const damage = await page.evaluate(() => {
       const before = p.hp;
@@ -413,6 +413,7 @@ async function run() {
     assert.equal(await value('questRouteHint(activeQuestRoute())'),'赤松除患 0/20');
     await tap(950,145);
     await tap(1100, 570);
+    await page.waitForFunction(()=>questStates.pineRegion?.progress===1);
     assert.equal(await value('questRouteHint(activeQuestRoute())'),'赤松除患 1/20');
     const hudQuestLabel = await page.evaluate(() => {
       let label;
@@ -815,7 +816,7 @@ async function run() {
       enemies=[makeHuntingEnemy('moonBoss',p.x+35,p.y,25)];
       enemies[0].hp=1; enemies[0].down=10; p.face=1;`);
     await tap(1100,570);
-    assert.equal(await value('questStates.moonRegion.bossDone'),true);
+    await page.waitForFunction(()=>questStates.moonRegion?.bossDone===true);
     assert.equal(await value('activeQuestRoute().destination'),3);
     await value('enterVillage(); p.x=1050; p.y=300');
     await tap(1050,250);

@@ -36,7 +36,30 @@ addEventListener('resize',fit);
 window.visualViewport?.addEventListener('resize',fit);
 fit();
 let playerName='無名俠客',playerJob='劍俠';document.querySelectorAll('.classBtn').forEach(b=>b.onclick=()=>{playerJob=b.dataset.job;document.querySelectorAll('.classBtn').forEach(x=>x.classList.toggle('sel',x===b))});document.getElementById('startBtn').onclick=()=>{let n=document.getElementById('nameInput').value.trim();playerName=n||'無名俠客';inventory=[];gear={};itemQuality={};itemInstances={};nextItemId=1;pendingDiscard=null;equipped=createItem(jobProfile().starter);bagPage=0;martialTab=jobProfile().tab;bagNotice='';gameHome.startNew()};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let score=0,win=false,gameOver=false,loot=null,skillCD=0,invuln=0,combo=0,comboT=0,shake=0,flash=0,bossSpawned=false,bossDefeated=false,comboPop=0,stage=1,mapId=1;let fx=[],projectiles=[];let bagOpen=false,statsOpen=false,martialOpen=false,inventory=[],equipped=null;let level=1,exp=0;let stats={strength:10,vitality:10,agility:10,inner:10},statPoints=0,martialPoints=0;let swordPath={yude:1,peidao:0,qidi:0};let martialTab='sword',bowPath={basic:1,rapid:0},equippedBow='basic',rapidBurst=null;let spearPath={sweep:0},equippedSpear=null,sweepCD=0;let lightPath={water:0,wolf:0},equippedLight=null,wolfDash=null;function wolfEquipped(){return lightPath.wolf>0&&equippedLight==='wolf'}function learnWolf(){if(!lightPath.water||lightPath.wolf||martialPoints<=0)return;martialPoints--;lightPath.wolf=1}function toggleWolf(){if(lightPath.wolf){equippedLight=wolfEquipped()?null:'wolf';wolfDash=null}}function waterEquipped(){return lightPath.water>0&&equippedLight==='water'}function learnWater(){if(lightPath.water||martialPoints<=0)return;martialPoints--;lightPath.water=1}function toggleWater(){if(lightPath.water){equippedLight=waterEquipped()?null:'water';wolfDash=null}}let equippedSword='yude',secondarySkill=null,secondaryCD=0;function swordName(){return equippedSword==='peidao'?'培道劍法':'育德劍法'}function equipSword(k){if(jobProfile().tab!=='sword')return;if(k==='yude'||(k==='peidao'&&swordPath.peidao))equippedSword=k}function learnRapid(){if(jobProfile().tab!=='bow')return;if(bowPath.rapid||martialPoints<=0)return;martialPoints--;bowPath.rapid=1;equippedBow='rapid';addItem('獵戶短弓')}function activeSkillLabel(){if(weaponType()==='長槍')return spearPath.sweep&&equippedSpear==='sweep'?'橫掃':'槍道';return weaponType()==='弓'?(bowPath.rapid&&equippedBow==='rapid'?'連射':'弓術'):swordName().slice(0,2)+'\n劍法'}function learnSweep(){if(jobProfile().tab!=='spear')return;if(spearPath.sweep||martialPoints<=0)return;martialPoints--;spearPath.sweep=1;equippedSpear='sweep';addItem('木柄長槍')}function sweep(){if(jobProfile().tab!=='spear')return;if(weaponType()!=='長槍'||sweepCD>0||p.attT>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;if(!spearPath.sweep||equippedSpear!=='sweep'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備橫掃'});return}const face=p.face;sweepCD=3.8;p.attT=.58;spearmanSweep=true;spearmanAttackFace=face;combo=0;comboT=0;shake=Math.max(shake,10);fx.push({x:p.x,y:p.y,t:.55,max:.55,sweep:true,face});const dmg=sectSkillDamage('sweep',32+atkBonus()+levelAtk()+spearStatAtk());let hits=0;enemies.forEach(e=>{let dx=(e.x-p.x)*face,dy=e.y-p.y;if(e.hp>0&&canDamageHuntTarget(e)&&Math.hypot(dx,dy)<=260&&Math.abs(Math.atan2(dy,dx))<=1.3){damageEnemy(e,dmg,face*110,.65);hits++}});gainProficiency('sweep',hits)}function fireRapidArrow(b){projectiles.push({x:p.x+b.face*32,y:p.y-8,dx:b.face,dy:0,speed:720,life:1.05,dmg:sectSkillDamage('rapid',b.dmg),rapidHits:rapidCastHits});fx.push({x:p.x+35*b.face,y:p.y-8,t:.18,max:.18,bow:true})}function rapidShot(){if(jobProfile().tab!=='bow'||weaponType()!=='弓')return;if(!bowPath.rapid||equippedBow!=='rapid'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備連射'});return}if(p.attT>0)return;skillCD=4;p.attT=.56;rangerRapid=true;rangerShotFace=p.face;combo=0;comboT=0;rapidCastHits=new Set();rapidBurst={face:p.face,dmg:9+atkBonus()+levelAtk()+agiAtk(),left:2,t:.14};fireRapidArrow(rapidBurst)}function expNeed(atLevel=level){const table=[0,100,130,160,200,240,290,350,420,500];return table[atLevel]||Math.round(500+(atLevel-9)*90)}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let score=0,win=false,gameOver=false,loot=null,skillCD=0,invuln=0,combo=0,comboT=0,shake=0,flash=0,bossSpawned=false,bossDefeated=false,comboPop=0,stage=1,mapId=1;let fx=[],projectiles=[];let bagOpen=false,statsOpen=false,martialOpen=false,inventory=[],equipped=null;let level=1,exp=0;let stats={strength:10,vitality:10,agility:10,inner:10},statPoints=0,martialPoints=0;let swordPath={yude:1,peidao:0,qidi:0};let martialTab='sword',bowPath={basic:1,rapid:0},equippedBow='basic',rapidBurst=null;let spearPath={sweep:0},equippedSpear=null,sweepCD=0;let lightPath={water:0,wolf:0},equippedLight=null,wolfDash=null;function wolfEquipped(){return lightPath.wolf>0&&equippedLight==='wolf'}function learnWolf(){if(!lightPath.water||lightPath.wolf||martialPoints<=0)return;martialPoints--;lightPath.wolf=1}function toggleWolf(){if(lightPath.wolf){equippedLight=wolfEquipped()?null:'wolf';wolfDash=null}}function waterEquipped(){return lightPath.water>0&&equippedLight==='water'}function learnWater(){if(lightPath.water||martialPoints<=0)return;martialPoints--;lightPath.water=1}function toggleWater(){if(lightPath.water){equippedLight=waterEquipped()?null:'water';wolfDash=null}}let equippedSword='yude',secondarySkill=null,secondaryCD=0;function swordName(){return equippedSword==='peidao'?'培道劍法':'育德劍法'}function equipSword(k){if(jobProfile().tab!=='sword')return;if(k==='yude'||(k==='peidao'&&swordPath.peidao))equippedSword=k}function learnRapid(){if(jobProfile().tab!=='bow')return;if(bowPath.rapid||martialPoints<=0)return;martialPoints--;bowPath.rapid=1;equippedBow='rapid';addItem('獵戶短弓')}function activeSkillLabel(){if(weaponType()==='長槍')return spearPath.sweep&&equippedSpear==='sweep'?'橫掃':'槍道';return weaponType()==='弓'?(bowPath.rapid&&equippedBow==='rapid'?'連射':'弓術'):swordName().slice(0,2)+'\n劍法'}function learnSweep(){if(jobProfile().tab!=='spear')return;if(spearPath.sweep||martialPoints<=0)return;martialPoints--;spearPath.sweep=1;equippedSpear='sweep';addItem('木柄長槍')}function sweep(){
+ if(jobProfile().tab!=='spear'||weaponType()!=='長槍'||sweepCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;
+ if(!spearPath.sweep||equippedSpear!=='sweep'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備橫掃'});return}
+ if(p.attT>0){bufferPlayerAttack(sweep);return;}
+ sweepCD=3.8;spearmanSweep=true;spearmanAttackFace=p.face;combo=0;comboT=0;
+ const dmg=sectSkillDamage('sweep',32+atkBonus()+levelAtk()+spearStatAtk());
+ startPlayerAttack('sweep',face=>{
+  shake=Math.max(shake,10);
+  fx.push({x:p.x,y:p.y,t:.35,max:.35,sweep:true,face});
+  gainProficiency('sweep',hitPlayerStrike('sweep',face,dmg,110,.65));
+ });
+}
+function fireRapidArrow(b){projectiles.push({x:p.x+b.face*32,y:p.y-8,dx:b.face,dy:0,speed:720,life:1.05,dmg:sectSkillDamage('rapid',b.dmg),rapidHits:rapidCastHits});fx.push({x:p.x+35*b.face,y:p.y-8,t:.18,max:.18,bow:true})}function rapidShot(){
+ if(jobProfile().tab!=='bow'||weaponType()!=='弓')return;
+ if(!bowPath.rapid||equippedBow!=='rapid'){fx.push({x:p.x,y:p.y-80,t:.8,max:.8,message:'請先學習並裝備連射'});return;}
+ skillCD=4;rangerRapid=true;rangerShotFace=p.face;combo=0;comboT=0;
+ const dmg=9+atkBonus()+levelAtk()+agiAtk();
+ startPlayerAttack('rapid',face=>{
+  rapidCastHits=new Set();
+  rapidBurst={face,dmg,left:2,t:playerAttackTiming.rapid.interval};
+  fireRapidArrow(rapidBurst);
+ });
+}
+function expNeed(atLevel=level){const table=[0,100,130,160,200,240,290,350,420,500];return table[atLevel]||Math.round(500+(atLevel-9)*90)}
 function experienceToLevel(targetLevel){
  if(targetLevel<=level)return 0;
  let needed=-exp;
@@ -286,11 +309,11 @@ const monsterCatalog=Object.freeze({
 });
 function monsterProfile(e){return Object.hasOwn(monsterCatalog,e.monsterId)?monsterCatalog[e.monsterId]:monsterCatalog[e.boss?'boss':e.archer?'archer':'bandit']}
 function monsterLevel(e){return Number.isInteger(e.monsterLevel)?e.monsterLevel:e.boss?5:1}
-const worldMaps=Object.freeze({1:{name:'竹林山道',kind:'story'},2:{name:'黑風山寨外圍',kind:'hunting',portals:[{x:95,y:410,to:3,arrivalX:1080,arrivalY:410,label:'返回村莊'},{x:1180,y:410,to:4,arrivalX:190,arrivalY:410,label:'前往黑風山道'}]},3:{name:'竹林村',kind:'safe',portals:[{x:1180,y:410,to:2,arrivalX:190,arrivalY:410,label:'前往山寨外圍'}]},4:{name:'黑風山道',kind:'hunting',portals:[{x:95,y:410,to:2,arrivalX:1080,arrivalY:410,label:'返回山寨外圍'},{x:1180,y:410,to:5,arrivalX:190,arrivalY:410,label:'進入黑風洞'}]},5:{name:'黑風洞',kind:'hunting',portals:[{x:95,y:410,to:4,arrivalX:1080,arrivalY:410,label:'返回黑風山道'},{x:1180,y:410,to:6,arrivalX:190,arrivalY:410,label:'前往赤松林'}]},6:{name:'赤松林',kind:'hunting',portals:[{x:95,y:410,to:5,arrivalX:1080,arrivalY:410,label:'返回黑風洞'},{x:1180,y:410,to:7,arrivalX:190,arrivalY:410,label:'前往斷崖谷'}]},7:{name:'斷崖谷',kind:'hunting',portals:[{x:95,y:410,to:6,arrivalX:1080,arrivalY:410,label:'返回赤松林'},{x:1180,y:410,to:8,arrivalX:190,arrivalY:410,label:'前往寒霧嶺'}]},8:{name:'寒霧嶺',kind:'hunting',portals:[{x:95,y:410,to:7,arrivalX:1080,arrivalY:410,label:'返回斷崖谷'},{x:1180,y:410,to:9,arrivalX:190,arrivalY:410,label:'前往玄月古道'}]},9:{name:'玄月古道',kind:'hunting',portals:[{x:95,y:410,to:8,arrivalX:1080,arrivalY:410,label:'返回寒霧嶺'},
+const worldMaps=Object.freeze({1:{name:'竹林山道',kind:'story'},2:{name:'黑風山寨外圍',kind:'hunting',portals:[{x:95,y:410,to:3,arrivalX:1080,arrivalY:410,label:'返回村莊'},{x:1180,y:410,to:4,arrivalX:190,arrivalY:410,label:'前往黑風山道'}]},3:{name:'竹林村',kind:'safe',portals:[{x:1180,y:410,to:2,arrivalX:190,arrivalY:410,label:'前往山寨外圍'}]},4:{name:'黑風山道',kind:'hunting',portals:[{x:95,y:410,to:2,arrivalX:1080,arrivalY:410,label:'返回山寨外圍'},{x:1180,y:410,to:5,arrivalX:190,arrivalY:410,label:'進入黑風洞'}]},5:{name:'黑風洞',kind:'hunting',portals:[{x:95,y:410,to:4,arrivalX:1080,arrivalY:410,label:'返回黑風山道'},{x:1180,y:410,to:6,arrivalX:190,arrivalY:410,label:'前往赤松林'}]},6:{name:'赤松林',kind:'hunting',portals:[{x:95,y:410,to:5,arrivalX:1080,arrivalY:410,label:'返回黑風洞'},{x:1180,y:410,to:7,arrivalX:190,arrivalY:410,label:'前往斷崖谷'}]},7:{name:'斷崖谷',kind:'hunting',portals:[{x:95,y:410,to:6,arrivalX:1080,arrivalY:410,label:'返回赤松林'},{x:1180,y:410,to:8,arrivalX:190,arrivalY:410,label:'前往寒霧嶺'}]},8:{name:'寒霧嶺',kind:'hunting',respawnSeconds:16,portals:[{x:95,y:410,to:7,arrivalX:1080,arrivalY:410,label:'返回斷崖谷'},{x:1180,y:410,to:9,arrivalX:190,arrivalY:410,label:'前往玄月古道'}]},9:{name:'玄月古道',kind:'hunting',portals:[{x:95,y:410,to:8,arrivalX:1080,arrivalY:410,label:'返回寒霧嶺'},
  {x:1180,y:410,to:10,arrivalX:190,arrivalY:410,label:'前往落星隘',requires:'moonRegion'}]},
  10:{name:'落星隘',kind:'hunting',portals:[{x:95,y:410,to:9,arrivalX:1080,arrivalY:410,label:'返回玄月古道'},
   {x:1180,y:410,to:11,arrivalX:190,arrivalY:410,label:'前往蘆灣渡',requires:'starPass',lockedLabel:'回報落星隘巡關後開放'}]},
- 11:{name:'蘆灣渡',kind:'hunting',portals:[{x:95,y:410,to:10,arrivalX:1080,arrivalY:410,label:'返回落星隘'}]}
+ 11:{name:'蘆灣渡',kind:'hunting',respawnSeconds:16,portals:[{x:95,y:410,to:10,arrivalX:1080,arrivalY:410,label:'返回落星隘'}]}
 });
 function portalUnlocked(portal){return !portal.requires||questStates[portal.requires]?.claimed===true}
 function isHuntingMap(id){return worldMaps[id]?.kind==='hunting'}
@@ -333,7 +356,7 @@ function makeStage(n){
 }
 let enemies=makeStage(1);
 let joy={id:null,cx:170,cy:560,x:170,y:560,dx:0,dy:0};let buttons=[{name:'攻擊',x:1100,y:570,r:66,type:'atk'},{name:'閃避',x:950,y:610,r:48,type:'dodge'},{name:'育德\n劍法',x:1030,y:450,r:54,type:'skill'},{name:'啟滌\n劍法',x:1165,y:420,r:45,type:'secondary'}];function pos(t){let r=c.getBoundingClientRect();return{x:(t.clientX-r.left)*W/r.width,y:(t.clientY-r.top)*H/r.height}}function hitBtn(q,b){return dist(q,b)<b.r+12}function updateJoy(){let dx=joy.x-joy.cx,dy=joy.y-joy.cy,d=Math.hypot(dx,dy),m=85;if(d>m){dx*=m/d;dy*=m/d;joy.x=joy.cx+dx;joy.y=joy.cy+dy}joy.dx=dx/m;joy.dy=dy/m}function resetJoy(){joy.id=null;joy.x=joy.cx;joy.y=joy.cy;joy.dx=joy.dy=0}
-function startStage(next){secondaryCD=0;stage=next;playerHurtT=0;wolfDash=null;classDodgeMove=null;sweepCD=0;win=false;gameOver=false;loot=null;groundDrops=[];skillCD=invuln=combo=comboT=shake=flash=comboPop=0;bossSpawned=bossDefeated=false;mapId=1;fx=[];projectiles=[];rapidBurst=null;p.x=310;p.y=390;p.hp=p.max;p.face=1;p.attT=p.dodgeT=0;enemies=makeStage(stage);resetJoy();finishRapidCast();
+function startStage(next){cancelPlayerAttack();visitedWorldAreas.add(1);secondaryCD=0;stage=next;playerHurtT=0;wolfDash=null;classDodgeMove=null;sweepCD=0;win=false;gameOver=false;loot=null;groundDrops=[];skillCD=invuln=combo=comboT=shake=flash=comboPop=0;bossSpawned=bossDefeated=false;mapId=1;fx=[];projectiles=[];rapidBurst=null;p.x=310;p.y=390;p.hp=p.max;p.face=1;p.attT=p.dodgeT=0;enemies=makeStage(stage);resetJoy();finishRapidCast();
   fx.push({x:W/2,y:170,t:1.15,max:1.15,map:true,name:stageLabel()});
   if(stage===chapterStages.length)spawnBoss();
 }
@@ -352,8 +375,8 @@ function restoreRegions(raw){const result={};for(const id of Object.keys(worldMa
 function ensureFieldBoss(id,list){if(id===11&&!list.some(e=>e.monsterId==='tideKeeper'))list.push(makeHuntingEnemy('tideKeeper',1010,245,32));if(id===10&&!list.some(e=>e.monsterId==='passWarden'))list.push(makeHuntingEnemy('passWarden',980,235,28));if(id===8&&!list.some(e=>e.monsterId==='frostBoss'))list.push(makeHuntingEnemy('frostBoss',900,230,21));if(id===9&&!list.some(e=>e.monsterId==='moonBoss'))list.push(makeHuntingEnemy('moonBoss',900,230,25));if(id===6&&!list.some(e=>rareBase(e.monsterId)==='pineWolf'))list.push(makeHuntingEnemy('pineWolf',780,530,12));if(id===7&&!list.some(e=>rareBase(e.monsterId)==='cliffGuard'))list.push(makeHuntingEnemy('cliffGuard',730,530,16));if(id===5&&!list.some(e=>e.monsterId==='fieldBoss'))list.push(makeHuntingEnemy('fieldBoss',900,230,12));if(id===7&&!list.some(e=>e.monsterId==='cliffBoss'))list.push(makeHuntingEnemy('cliffBoss',900,230,18));return list}
 function loadRegion(id){const a=regionStates[id],region=a?copyRegion(a):{enemies:makeHuntingArea(id),groundDrops:[]};ensureFieldBoss(id,region.enemies);return region}
 function enterMap2(){enterHuntingMap(2);persistCurrentCharacter()}
-function enterHuntingMap(id){if(!isHuntingMap(id))return;stopAutoHunt("離開原狩獵區");huntPanel=false;playerHurtT=0;wolfDash=null;classDodgeMove=null;mapId=id;win=false;gameOver=false;loot=null;groundDrops=[];bossSpawned=false;bossDefeated=false;fx=[];projectiles=[];rapidBurst=null;const region=loadRegion(id);enemies=region.enemies;groundDrops=region.groundDrops;p.x=260;p.y=410;p.face=1;p.attT=p.dodgeT=0;resetJoy();fx.push({x:W/2,y:170,t:1.4,max:1.4,map:true,name:worldMaps[id].name})}
-function enterVillage(){stopAutoHunt("離開狩獵區");huntPanel=false;mapId=3;win=gameOver=false;enemies=[];loot=null;groundDrops=[];projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;p.x=1080;p.y=410;p.attT=p.dodgeT=0;resetJoy()}
+function enterHuntingMap(id){if(!isHuntingMap(id))return;cancelPlayerAttack();visitedWorldAreas.add(id);stopAutoHunt("離開原狩獵區");huntPanel=false;playerHurtT=0;wolfDash=null;classDodgeMove=null;mapId=id;win=false;gameOver=false;loot=null;groundDrops=[];bossSpawned=false;bossDefeated=false;fx=[];projectiles=[];rapidBurst=null;const region=loadRegion(id);enemies=region.enemies;resetEnemyAttacks(enemies);groundDrops=region.groundDrops;p.x=260;p.y=410;p.face=1;p.attT=p.dodgeT=0;resetJoy();fx.push({x:W/2,y:170,t:1.4,max:1.4,map:true,name:worldMaps[id].name})}
+function enterVillage(){cancelPlayerAttack();visitedWorldAreas.add(3);stopAutoHunt("離開狩獵區");huntPanel=false;mapId=3;win=gameOver=false;enemies=[];loot=null;groundDrops=[];projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;p.x=1080;p.y=410;p.attT=p.dodgeT=0;resetJoy()}
 function travelWorld(portal){if(offlineRecord||challengeRun||!portal||!worldMaps[mapId]?.portals?.includes(portal))return false;if(!portalUnlocked(portal)){
  chestNotice=portal.lockedLabel||'向秦遠回報玄月秘聞後開放';chestNoticeT=3;resetJoy();return false;
  }captureRegion();finishRapidCast();if(portal.to===3)enterVillage();else if(isHuntingMap(portal.to))enterHuntingMap(portal.to);else return false;p.x=portal.arrivalX;p.y=portal.arrivalY;persistCurrentCharacter();return true}
@@ -707,7 +730,7 @@ function questTap(q){
   trackedQuestId=a.id;
   mapQuestReturn={npc:questNPC,page:questPage};
   questOpen=false;
-  worldMapOpen=true;
+  waystationPanel=false;waystationNotice='';worldMapOpen=true;
   resetJoy();
  }else if(questNPC){
   questNotice=questStates[a.id]?claimQuest(a.id,questNPC):acceptQuest(a.id,questNPC)?'已接取任務':a.id===firstCommissionId?'無法接取，請確認存檔':'無法接取';
@@ -1027,21 +1050,22 @@ function relatedDailyHints(quest){
 }
 function drawWorldMap(route){
  const {quest,destination,next}=route||{next:firstCommissionNextMap()};
- const extraHint=destination===3?'':route?questRemainingObjectives(quest):firstCommissionTrainingHint();
+ const extraHint=waystationPanel||destination===3?'':route?questRemainingObjectives(quest):firstCommissionTrainingHint();
  const companion=route&&surveyQuestCatalog.find(q=>q.requires===quest.id&&!questStates[q.id]?.claimed);
- const hints=route?relatedDailyHints(quest):[];
- if(companion){
+ const hints=route&&!waystationPanel?relatedDailyHints(quest):[];
+ if(companion&&!waystationPanel){
   const state=questStates[companion.id];
   const status=!state?'找'+villageNPCs.find(n=>n.id===companion.npc).name+'接取':questReady(companion,state)?'可回報':questProgressLabel(companion,state);
   hints.push(companion.title+'　'+status+'｜'+questRewards[companion.id].exp+' EXP');
  }
  const freeSlots=BAG_CAPACITY-inventory.length;
- if(quest?.map>=8&&freeSlots<=5)hints.push('背包剩 '+freeSlots+' 格｜回村找沈掌櫃出售未裝備物品');
+ if(!waystationPanel&&quest?.map>=8&&freeSlots<=5)hints.push('背包剩 '+freeSlots+' 格｜回村找沈掌櫃出售未裝備物品');
  const hintY=extraHint?614:600;
  ctx.save();ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);
  const panelBottom=hints.length?hintY+22*(hints.length-1)+16:extraHint?602:590;
  hudPanel(280,120,720,panelBottom-120,true);
- ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText('江湖地圖',310,160);
+ ctx.textAlign='left';ctx.fillStyle='#f4ddb0';ctx.font='bold 28px sans-serif';ctx.fillText(waystationPanel?'江湖驛站':'江湖地圖',310,160);
+ hudPanel(522,129,105,42,waystationPanel);ctx.fillStyle='#fff1d6';ctx.font='bold 18px sans-serif';ctx.fillText(waystationPanel?'看地圖':'驛站',540,156);
  ctx.font='bold 20px sans-serif';ctx.fillText(mapQuestReturn?.npc?'返回委託':'任務追蹤',700,160);ctx.fillText('關閉 ×',900,160);
  if(route){
   ctx.font='bold 16px sans-serif';
@@ -1052,17 +1076,26 @@ function drawWorldMap(route){
   ctx.fillStyle=row.current?'#355f52':row.key===next||row.key===destination?'#485846':'#29343d';
   ctx.fillRect(310,y,660,30);
   ctx.fillStyle='#fff1cf';ctx.font='bold 22px sans-serif';ctx.fillText(row.name,330,y+27);
-  ctx.font='18px sans-serif';ctx.fillText(row.level,590,y+27);
+  ctx.font='18px sans-serif';ctx.fillText(row.level,552,y+25);
   const status=row.key===11&&!questStates.starPass?.claimed?'回報落星隘巡關':row.key===10&&!questStates.moonRegion?.claimed?'回報玄月秘聞':row.current?(row.key===destination?'已在目的地':'目前位置'):
    row.key===next?(row.key===destination?'› 步行至目的地':'› 任務下一站'):
    row.key===destination?'任務目的地':row.adjacent?'相鄰區域':'';
-  ctx.fillText(status,810,y+27,150);
+  if(waystationPanel){
+   const stop=waystations[row.key];
+   const open=waystationUnlocked(row.key);
+   ctx.font='15px sans-serif';ctx.fillText(open?'已開放':stop?'需探索及完成委託':'無驛站',665,y+23,190);
+   if(open&&!row.current){hudPanel(862,y,103,29,false);ctx.fillStyle='#fff1d6';ctx.fillText('免費搭乘',878,y+21);}
+  }else{
+   ctx.font='14px sans-serif';
+   ctx.fillText(worldAreaProgress(row.key),647,y+23,153);
+   ctx.fillText(status|| (row.key===3?'安全區':row.key<6?'入門':row.key<9?'普通野外':'高階野外'),810,y+23,146);
+  }
  });
  ctx.font='16px sans-serif';
  const routeNote=destination
   ? quest.title+'｜'+(destination===3?'可回報':route.progress)+'｜'+questTrackerLocation(quest)+(next?' › '+worldMaps[next].name:'')
   : firstCommissionHint()||'請步行至地圖入口，地圖僅供查閱。';
- ctx.fillText(routeNote,310,extraHint?563:570,640);
+ ctx.fillText(waystationPanel?(waystationNotice||waystationBlocker()||'挑選已開放的目的地'):routeNote,310,extraHint?563:570,640);
  if(extraHint){
   ctx.fillStyle='#f4ddb0';
   ctx.fillText(extraHint,310,586,660);
@@ -1074,7 +1107,13 @@ function drawWorldMap(route){
  ctx.restore();
 }
 function tapWorldMap(point){
+ if(waystationPanel&&point.y>=180&&point.x>=862&&point.x<=970){
+  const row=worldMapOrder[Math.floor((point.y-180)/33)];
+  if(row&&waystations[row])takeWaystation(row);
+  return;
+ }
  if(point.y<120||point.y>175)return;
+ if(point.x>=522&&point.x<=627){waystationPanel=!waystationPanel;waystationNotice='';return;}
  if(point.x>=690&&point.x<=790){
   const previous=mapQuestReturn;
   worldMapOpen=false;
@@ -1133,7 +1172,7 @@ function toggleCombatMenu(point){
     openQuests();
     return true;
   }
-  mapQuestReturn=null;
+  mapQuestReturn=null;waystationPanel=false;waystationNotice='';
   worldMapOpen=menu.id==='map'&&!worldMapOpen;
   martialOpen=menu.id==='martial'&&!martialOpen;
   statsOpen=false;
@@ -1169,16 +1208,43 @@ const areaSpawns=Object.freeze({
  5:[['guard',430,340,8],['veteran',650,460,8],['captain',870,330,9],['guard',1000,490,9],['captain',1110,360,10],['fieldBoss',900,230,12]],
  6:[['raider',430,330,11],['marksman',650,460,12],['raider',850,330,12],['sentinel',1000,490,13],['marksman',1100,300,13],['pineWolf',780,530,12]],
  7:[['sentinel',430,340,14],['marksman',650,460,14],['commander',870,330,15],['sentinel',1000,490,15],['commander',1100,300,16],['cliffGuard',730,530,16]],
- 8:[['frostBlade',430,330,18],['frostArcher',650,460,19],['frostBlade',850,330,19],['frostArcher',1000,490,20],['moonGuard',1100,300,21]],
+ 8:[['frostBlade',430,350,18],['frostArcher',575,427,19],['frostBlade',745,330,19],['frostArcher',982,461,20],['moonGuard',938,308,21]],
  9:[['moonGuard',430,340,22],['frostArcher',650,460,22],['moonCaptain',870,330,23],['moonGuard',1000,490,24],['moonCaptain',1100,300,25]],
- 11:[['tideRunner',445,300,27],['tideBow',490,495,28],['tideRunner',765,390,29],['tideBow',920,525,30],['tideRunner',1030,365,31]],
+ 11:[['tideRunner',415,347,27],['tideBow',501,471,28],['tideRunner',765,390,29],['tideBow',930,475,30],['tideRunner',1030,365,31]],
  10:[['passScout',455,340,23],['passArcher',635,440,24],['passScout',820,355,25],['passArcher',1030,510,27],['moonCaptain',1100,365,28]],
 });
 function makeHuntingArea(id=2){
  const spawns=Number.isInteger(id)&&areaSpawns[id]||areaSpawns[2];
  return spawns.map(args=>makeHuntingEnemy(...args));
 }
-function huntingAI(e,dt){if(challengeRun||!isHuntingMap(mapId)||!Number.isFinite(e.spawnX))return true;const home={x:e.spawnX,y:e.spawnY},d=dist(p,e),range=e.archer?420:260;if(e.returning||dist(e,home)>480|| (e.alert&&dist(p,home)>550)){e.returning=true;e.alert=false;e.aimT=0;e.warn=0;e.chargeT=0;e.chargeWarn=0;e.burstLeft=0;e.burstT=0;e.volleyPending=false;const dx=home.x-e.x,dy=home.y-e.y,len=Math.hypot(dx,dy),step=140*dt;if(len<=step){e.x=home.x;e.y=home.y;e.hp=e.max;e.returning=false;e.cd=.8}else{e.x+=dx/len*step;e.y+=dy/len*step}return false}if(d<=range)e.alert=true;return !!e.alert}
+const nextEnemySense=new WeakMap();
+function huntingAI(e,dt){
+ if(challengeRun||!isHuntingMap(mapId)||!Number.isFinite(e.spawnX))return true;
+ const fromHome=(e.x-e.spawnX)**2+(e.y-e.spawnY)**2;
+ const playerFromHome=(p.x-e.spawnX)**2+(p.y-e.spawnY)**2;
+ if(e.returning||fromHome>480**2||(e.alert&&playerFromHome>550**2)){
+  e.returning=true;e.alert=false;e.aimT=0;e.burstLeft=0;e.burstT=0;
+  const dx=e.spawnX-e.x,dy=e.spawnY-e.y,len=Math.hypot(dx,dy),step=140*dt;
+  if(len<=step){e.x=e.spawnX;e.y=e.spawnY;e.hp=e.max;e.returning=false;e.cd=.8;}
+  else{e.x+=dx/len*step;e.y+=dy/len*step;}
+  return false;
+ }
+ if(e.alert)return true;
+ const remaining=(nextEnemySense.get(e)||0)-dt;
+ if(remaining>0){nextEnemySense.set(e,remaining);return false;}
+ nextEnemySense.set(e,.12);
+ const range=e.archer?420:mapId>=7?288:242;
+ if((p.x-e.x)**2+(p.y-e.y)**2>range*range)return false;
+ e.alert=true;
+ // Local mixed packs respond once. Limits keep nearby spawns from chain-pulling the region.
+ if(mapId>=7&&!e.boss){
+  for(const ally of enemies){
+   if(ally.hp<=0||ally.boss||ally.returning||ally.alert)continue;
+   if((ally.x-e.x)**2+(ally.y-e.y)**2<=205**2&&(p.x-ally.spawnX)**2+(p.y-ally.spawnY)**2<=415**2)ally.alert=true;
+  }
+ }
+ return true;
+}
 function tickHuntingRespawn(dt){if(challengeRun||!isHuntingMap(mapId))return;for(const e of enemies){if(e.hp>0||!Number.isFinite(e.spawnX)||!Number.isFinite(e.spawnY))continue;e.respawn=Math.max(0,(e.respawn??12)-dt);if(e.respawn===0&&Math.hypot(p.x-e.spawnX,p.y-e.spawnY)>180)Object.assign(e,makeHuntingEnemy(rareVariant(rareBase(e.monsterId)),e.spawnX,e.spawnY,e.monsterLevel))}}
 let groundDrops=[];
 function queueDrop(drop){
@@ -1191,21 +1257,95 @@ function queueDrop(drop){
  groundDrops.push(drop);
 }
 function pickupGroundDrops(){for(const drop of groundDrops){if(drop.picked||dist(p,drop)>=55||(huntSession&&!autoHuntPickup(drop)))continue;const source=groundRewardSource(drop);if(!rewardAllowed(drop.name,'equipment',source))continue;const acquired=createItem(drop.name,drop.quality,source);if(!acquired){bagNotice='背包已滿，請卸下並丟棄不需要的裝備';continue}drop.picked=true;if(huntSession)huntSession.stats.items++;else questEvent('collect','equipment',mapId);score+=25;fx.push({x:p.x,y:p.y,t:.8,max:.8,pick:true,name:drop.name})}groundDrops=groundDrops.filter(d=>!d.picked)}
-function damageEnemy(e,dmg,kb,down){if(e.hp<=0||e.returning||!canDamageHuntTarget(e))return;if(isHuntingMap(mapId))e.alert=true;const profile=monsterProfile(e);dmg=realmBossDamage(e,Math.max(1,combatCrit(realmManualDamage(e,dmg))-profile.defense));if(dmg<=0)return;const actual=Math.min(e.hp,dmg);e.hp-=dmg;const heal=Math.floor(actual*specialTotal('leech')/100);if(heal>0&&p.hp>0)p.hp=Math.min(p.max,p.hp+heal);e.hit=.11;e.down=Math.max(e.down,down);e.x+=kb;keepOnRoad(e,e.boss?52:43,55,1225);impact(e.x,e.y);fx.push({x:e.x,y:e.y-55,t:.7,max:.7,damage:true,value:dmg});if(e.hp<=0){if(challengeRun){fx.push({x:e.x,y:e.y,t:.6,max:.6,death:true});return;}
- if(isHuntingMap(mapId))e.respawn=e.boss?120:12;const oldOre=forgeOre;if(awardOre(profile.rank))fx.push({x:e.x,y:e.y-70,t:1,max:1,message:'強化石 +'+(forgeOre-oldOre),ore:true});if(!huntSession)trialKill(e.monsterId,mapId);const firstProgress=questStates[firstCommissionId]?.progress;if(!huntSession)questEvent('kill',e.monsterId,mapId);score+=profile.score;const priorSilver=silver;addSilver(Math.max(1,Math.floor(profile.exp/2)));gainExp(profile.exp);recordHuntKill(profile.exp,silver-priorSilver,forgeOre-oldOre);fx.push({x:e.x,y:e.y,t:.6,max:.6,death:true});if(e.monsterId==='rarePine'||e.monsterId==='rareCliff'){queueDrop(rareLoot(e))}else if(e.monsterId==='fieldBoss'){queueDrop(makeFieldBossLoot(e))}else if(e.monsterId==='frostBoss'||e.monsterId==='moonBoss'){const name=(e.monsterId==='frostBoss'?frostWeapons:moonWeapons)[playerJob];if(Math.random()<(e.monsterId==='moonBoss'?.08:.12))queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:3,def:0},boss:false,picked:false})}else if(e.monsterId==='tideKeeper'){
+function damageEnemy(e,dmg,kb,down,source=p){if(e.hp<=0||e.returning||!canDamageHuntTarget(e))return;if(isHuntingMap(mapId))e.alert=true;const profile=monsterProfile(e);dmg=realmBossDamage(e,enemyGuardDamage(e,Math.max(1,combatCrit(realmManualDamage(e,dmg))-profile.defense),source));if(dmg<=0)return;const actual=Math.min(e.hp,dmg);e.hp-=dmg;const heal=Math.floor(actual*specialTotal('leech')/100);if(heal>0&&p.hp>0)p.hp=Math.min(p.max,p.hp+heal);e.hit=.11;e.down=Math.max(e.down,enemyBraced(e)?Math.min(.12,down):down);e.x+=enemyBraced(e)?kb*.25:kb;keepOnRoad(e,e.boss?52:43,55,1225);impact(e.x,e.y);fx.push({x:e.x,y:e.y-55,t:.7,max:.7,damage:true,value:dmg});if(e.hp<=0){cancelEnemyAttack(e);enemySequences.delete(e);if(challengeRun){fx.push({x:e.x,y:e.y,t:.6,max:.6,death:true});return;}
+ if(isHuntingMap(mapId))e.respawn=e.boss?120:(worldMaps[mapId].respawnSeconds??12);const oldOre=forgeOre;if(awardOre(profile.rank))fx.push({x:e.x,y:e.y-70,t:1,max:1,message:'強化石 +'+(forgeOre-oldOre),ore:true});if(!huntSession)trialKill(e.monsterId,mapId);const firstProgress=questStates[firstCommissionId]?.progress;if(!huntSession)questEvent('kill',e.monsterId,mapId);score+=profile.score;const priorSilver=silver;addSilver(Math.max(1,Math.floor(profile.exp/2)));gainExp(profile.exp);recordHuntKill(profile.exp,silver-priorSilver,forgeOre-oldOre);fx.push({x:e.x,y:e.y,t:.6,max:.6,death:true});if(e.monsterId==='rarePine'||e.monsterId==='rareCliff'){queueDrop(rareLoot(e))}else if(e.monsterId==='fieldBoss'){queueDrop(makeFieldBossLoot(e))}else if(e.monsterId==='frostBoss'||e.monsterId==='moonBoss'){const name=(e.monsterId==='frostBoss'?frostWeapons:moonWeapons)[playerJob];if(Math.random()<(e.monsterId==='moonBoss'?.08:.12))queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:3,def:0},boss:false,picked:false})}else if(e.monsterId==='tideKeeper'){
  if(Math.random()<.1)queueDrop({x:e.x,y:e.y,name:'渡潮束帶',source:'tide-keeper',quality:{tier:3,atk:0,def:2},boss:false,picked:false});
  }else if(e.monsterId==='passWarden'){if(Math.random()<.08)queueDrop({x:e.x,y:e.y,name:'落星玄符',source:'pass-warden',quality:{tier:5,atk:0,def:3},boss:false,picked:false});}else if(e.monsterId==='cliffBoss'){if(Math.random()<.18)queueDrop({x:e.x,y:e.y,name:cliffWeapons[playerJob],quality:{tier:4,atk:2,def:0},boss:false,picked:false})}else if(e.boss){bossDefeated=true;loot=makeNamedLoot(e,true)}else if(!huntSession&&mapId>=6&&mapId<=9&&Math.random()<(mapId===9?.008:mapId===8?.015:.035)){const name=regionalDrop(mapId);queueDrop({x:e.x,y:e.y,name,quality:{tier:itemData[name].tier,atk:0,def:1},boss:false,picked:false})}else if(Math.random()<profile.dropRate)queueDrop(makeNamedLoot(e,false));
  if(questStates[firstCommissionId]?.progress!==firstProgress)persistCurrentCharacter();
  }}
-function shootBow(){p.attT=.42;rangerRapid=false;combo=0;comboT=0;let targets=enemies.filter(e=>e.hp>0&&canDamageHuntTarget(e)),target=null,best=9999;targets.forEach(e=>{let dx=e.x-p.x;if(dx*p.face>-20){let d=dist(p,e);if(d<best&&d<650){best=d;target=e}}});let dx=p.face,dy=0;if(target){dx=target.x-p.x;dy=target.y-p.y;let d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;p.face=dx>=0?1:-1}rangerShotFace=p.face;projectiles.push({x:p.x+p.face*32,y:p.y-8,dx,dy,speed:720,life:1.05,dmg:9+atkBonus()+levelAtk()+agiAtk()});fx.push({x:p.x+35*p.face,y:p.y-8,t:.18,max:.18,bow:true})}
-function spearAttack(){p.attT=.48;spearmanSweep=false;spearmanAttackFace=p.face;combo=0;comboT=0;fx.push({x:p.x,y:p.y,t:.35,max:.35,spear:true,face:p.face});let dmg=15+atkBonus()+levelAtk()+spearStatAtk();enemies.forEach(e=>{let front=(e.x-p.x)*p.face;if(e.hp>0&&canDamageHuntTarget(e)&&front>-20&&front<190&&Math.abs(e.y-p.y)<95)damageEnemy(e,dmg,p.face*48,.25)})}
-function attack(){if(p.attT>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;if(weaponType()==='弓'){shootBow();return}if(weaponType()==='長槍'){spearAttack();return}combo=0;comboT=0;comboPop=0;p.attT=.2;swordAttackStage=1;swordAttackFace=p.face;fx.push({x:p.x,y:p.y,t:.2,max:.2,big:false,face:p.face});const range=98,dmg=13+atkBonus()+levelAtk()+strAtk();enemies.forEach(e=>{if(e.hp>0&&canDamageHuntTarget(e)&&Math.abs(e.y-p.y)<72&&((e.x-p.x)*p.face)>-15&&Math.abs(e.x-p.x)<range)damageEnemy(e,dmg,p.face*32,.13)})}function secondaryConfig(){return playerJob==='劍俠'?{key:'qidi',path:swordPath,prior:'peidao',label:'啟滌\n劍法'}:playerJob==='遊俠'?{key:'cloud',path:bowPath,prior:'rapid',label:'穿雲箭'}:{key:'thrust',path:spearPath,prior:'sweep',label:'破陣突刺'}}
+function shootBow(){
+ rangerRapid=false;combo=0;comboT=0;
+ rangerShotFace=p.face;
+ const dmg=9+atkBonus()+levelAtk()+agiAtk();
+ startPlayerAttack('bow',face=>{
+  let target=null,best=650;
+  for(const enemy of enemies){
+   const distance=dist(p,enemy);
+   if(enemy.hp>0&&!enemy.returning&&canDamageHuntTarget(enemy)&&(enemy.x-p.x)*face>=-20&&distance<best){
+    best=distance;target=enemy;
+   }
+  }
+  const dx=target?(target.x-p.x)/(best||1):face;
+  const dy=target?(target.y-p.y)/(best||1):0;
+  projectiles.push({x:p.x+face*32,y:p.y-8,dx,dy,speed:720,life:1.05,dmg});
+  fx.push({x:p.x+35*face,y:p.y-8,t:.18,max:.18,bow:true});
+ });
+}
+function attack(){
+ if(p.hp<=0||p.dodgeT>0||playerHurtT>0||win||gameOver||bagOpen||statsOpen||martialOpen||offlineRecord)return;
+ if(p.attT>0){bufferPlayerAttack(attack);return;}
+ if(weaponType()==='弓'){shootBow();return;}
+ combo=0;comboT=0;comboPop=0;
+ if(weaponType()==='長槍'){
+  spearmanSweep=false;spearmanAttackFace=p.face;
+  const dmg=15+atkBonus()+levelAtk()+spearStatAtk();
+  startPlayerAttack('spear',face=>{
+   fx.push({x:p.x,y:p.y,t:.26,max:.26,spear:true,face});
+   hitPlayerStrike('spear',face,dmg,48,.25);
+  });
+  return;
+ }
+ const move=swordBasicSequence[0];
+ swordAttackStage=1;swordAttackFace=p.face;
+ const dmg=13+atkBonus()+levelAtk()+strAtk();
+ startPlayerAttack(move,face=>{
+  fx.push({x:p.x,y:p.y,t:.12,max:.12,big:false,face});
+  hitPlayerStrike(move,face,dmg,32,.13);
+ });
+}
+function secondaryConfig(){return playerJob==='劍俠'?{key:'qidi',path:swordPath,prior:'peidao',label:'啟滌\n劍法'}:playerJob==='遊俠'?{key:'cloud',path:bowPath,prior:'rapid',label:'穿雲箭'}:{key:'thrust',path:spearPath,prior:'sweep',label:'破陣突刺'}}
 function secondaryReady(){const a=secondaryConfig();return !a.path[a.key]&&!!a.path[a.prior]&&martialGrowth[a.prior].level>=3&&level>=8&&martialPoints>=2}
 function learnSecondary(){if(!secondaryReady())return false;const a=secondaryConfig();martialPoints-=2;a.path[a.key]=1;secondarySkill=a.key;return true}
 function toggleSecondary(){const k=secondaryConfig().key;if(isLearnedMartial(k))secondarySkill=secondarySkill===k?null:k}
-function castSecondary(){const k=secondaryConfig().key;if(p.hp<=0||secondarySkill!==k||!isLearnedMartial(k)||!canEquipWeapon(equipped)||secondaryCD>0||p.attT>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3)return false;const bonus=atkBonus()+levelAtk()+3*(martialGrowth[k].level-1);let hits=0;secondaryCD=k==='cloud'?5.5:k==='thrust'?5:6;p.attT=.6;if(k==='cloud'){rangerRapid=true;rangerShotFace=p.face;projectiles.push({x:p.x+p.face*32,y:p.y-8,dx:p.face,dy:0,speed:850,life:.8,dmg:highDamage(k,42+bonus+agiAtk()),pierceHits:new Set()});return true}if(k==='thrust'){spearmanSweep=true;spearmanAttackFace=p.face;fx.push({x:p.x,y:p.y,t:.55,max:.55,sweep:true,face:p.face});}else{swordAttackStage=5;swordAttackFace=p.face;fx.push({x:p.x,y:p.y,t:.6,max:.6,skill:true,peidao:true,face:p.face});}for(const e of enemies){if(e.hp>0&&!e.returning&&canDamageHuntTarget(e)&&(e.x-p.x)*p.face>=0&&(k==='thrust'?Math.abs(e.y-p.y)<55&&dist(p,e)<290:dist(p,e)<330)){damageEnemy(e,highDamage(k,k==='thrust'?52+bonus+spearStatAtk()+Math.floor(monsterProfile(e).defense*.5):58+bonus+innerAtk()),p.face*110,.65);hits++}}gainProficiency(k,hits);return true}
-function skill(){if(p.hp<=0||p.attT>0||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3||!canEquipWeapon(equipped))return;if(weaponType()==='長槍'){sweep();return}if(skillCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;if(weaponType()==='弓'){rapidShot();return}if(weaponType()!=='劍'){fx.push({x:p.x,y:p.y,t:.8,max:.8,needSword:true});return}let advanced=equippedSword==='peidao'&&swordPath.peidao>0,face=p.face;skillCD=advanced?3.6:2.8;p.attT=advanced?.52:.44;swordAttackStage=advanced?5:4;swordAttackFace=face;shake=10;fx.push({x:p.x,y:p.y,t:advanced?.6:.5,max:advanced?.6:.5,skill:true,peidao:advanced,face});let swordBonus=(swordPath.yude-1)*3,range=advanced?270:205;let hits=0;enemies.forEach(e=>{let front=(e.x-p.x)*face;if(e.hp>0&&canDamageHuntTarget(e)&&front>=0&&dist(p,e)<range){damageEnemy(e,sectSkillDamage(advanced?'peidao':'yude',(advanced?40:28)+swordBonus+atkBonus()+levelAtk()+Math.floor(strAtk()*.5)+innerAtk()),face*(advanced?145:120),advanced?.9:.78);hits++}});gainProficiency(advanced?'peidao':'yude',hits)}let classDodgeMove=null;
-function dodge(){if(p.dodgeT<=0&&!win&&!gameOver&&!bagOpen&&!statsOpen&&!martialOpen){p.dodgeT=.32;invuln=.38;swordDodgeFace=p.face;const fromX=p.x,water=waterEquipped();wolfDash=null;
+function castSecondary(){
+ const k=secondaryConfig().key;
+ if(p.hp<=0||playerHurtT>0||secondarySkill!==k||!isLearnedMartial(k)||!canEquipWeapon(equipped)||secondaryCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3||offlineRecord)return false;
+ if(p.attT>0)return bufferPlayerAttack(castSecondary);
+ const bonus=atkBonus()+levelAtk()+3*(martialGrowth[k].level-1);
+ secondaryCD=k==='cloud'?5.5:k==='thrust'?5:6;
+ if(k==='cloud'){rangerRapid=true;rangerShotFace=p.face;}
+ else if(k==='thrust'){spearmanSweep=true;spearmanAttackFace=p.face;}
+ else{swordAttackStage=5;swordAttackFace=p.face;}
+ startPlayerAttack(k,face=>{
+  if(k==='cloud'){
+   projectiles.push({x:p.x+face*32,y:p.y-8,dx:face,dy:0,speed:850,life:.8,dmg:highDamage(k,42+bonus+agiAtk()),pierceHits:new Set()});
+   return;
+  }
+  const spear=k==='thrust';
+  fx.push({x:p.x,y:p.y,t:.42,max:.42,face,...(spear?{sweep:true}:{skill:true,peidao:true})});
+  const hits=hitPlayerStrike(k,face,e=>highDamage(k,spear?52+bonus+spearStatAtk()+Math.floor(monsterProfile(e).defense*.5):58+bonus+innerAtk()),110,.65);
+  gainProficiency(k,hits);
+ });
+ return true;
+}
+function skill(){
+ if(p.hp<=0||playerHurtT>0||npcDialogue||shopOpen||questOpen||sectOpen||worldMapOpen||mapId===3||!canEquipWeapon(equipped)||offlineRecord)return;
+ if(weaponType()==='長槍'){sweep();return;}
+ if(skillCD>0||p.dodgeT>0||win||gameOver||bagOpen||statsOpen||martialOpen)return;
+ if(p.attT>0){bufferPlayerAttack(skill);return;}
+ if(weaponType()==='弓'){rapidShot();return;}
+ const advanced=equippedSword==='peidao'&&swordPath.peidao>0;
+ const move=advanced?'peidao':'yude';
+ skillCD=advanced?3.6:2.8;swordAttackStage=advanced?5:4;swordAttackFace=p.face;
+ const dmg=sectSkillDamage(move,(advanced?40:28)+(swordPath.yude-1)*3+atkBonus()+levelAtk()+Math.floor(strAtk()*.5)+innerAtk());
+ startPlayerAttack(move,face=>{
+  shake=10;
+  fx.push({x:p.x,y:p.y,t:.42,max:.42,skill:true,peidao:advanced,face});
+  gainProficiency(move,hitPlayerStrike(move,face,dmg,advanced?145:120,advanced?.9:.78));
+ });
+}
+let classDodgeMove=null;
+function dodge(){if(p.dodgeT<=0&&!win&&!gameOver&&!bagOpen&&!statsOpen&&!martialOpen){cancelPlayerAttack();rapidBurst=null;p.dodgeT=.32;invuln=.38;swordDodgeFace=p.face;const fromX=p.x,water=waterEquipped();wolfDash=null;
   if(playerJob==='武者'||playerJob==='遊俠'){
     const wolf=wolfEquipped(),distance=wolf?136:85*(water?1.2:1);
     const input=Math.hypot(joy.dx,joy.dy);
@@ -1231,17 +1371,18 @@ function updateBanditArcher(e,dt){
     if(e.aimT===0){
       projectiles.push({x:e.x+e.aimX*26,y:e.y+e.aimY*26,dx:e.aimX,dy:e.aimY,
         speed:390,life:1.55,dmg:monsterProfile(e).attack-(e.monsterId==='veteran'?0:1),enemy:true});
-      e.artStrike=.22;e.cd=1.7;if(e.monsterId==='marksman'){e.burstLeft=2;e.burstT=.23;e.cd=2.2;}
+      e.artStrike=.22;e.cd=1.62;if(['marksman','passArcher','tideBow'].includes(e.monsterId)){e.burstLeft=e.monsterId==='marksman'?2:1;e.burstT=.26;e.cd=2.13;}
     }
     return;
   }
   const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;
-  if(d>395||d<170){
-    const move=(d>395?78:-64)*dt;
+  const retreat=e.monsterId==='tideBow'||e.monsterId==='passArcher'?192:155;
+  if(d>395||(d<retreat&&e.cd>.15)){
+    const move=(d>395?86:-77)*dt;
     e.x=clamp(e.x+dx/d*move,65,1215);
     e.y=clamp(e.y+dy/d*move,185,555);
   }else if(e.cd<=0){
-    e.aimX=dx/d;e.aimY=dy/d;e.aimT=.55;
+    e.aimX=dx/d;e.aimY=dy/d;e.aimT=e.monsterId==='archer'?.63:.53;
     e.artFace=dx<0?-1:1;e.cd=.25;
   }
 }
@@ -1250,12 +1391,27 @@ const playerHurtDuration=.18;
 let playerHurtT=0,playerHurtFace=1;
 function hurtPlayer(damage,immunity){
   const loss=Math.min(Math.max(0,p.hp),Math.max(1,Math.ceil((realmManualDefense(damage)-gearBonus('def')-itemStat(equipped,'def'))*(1-specialTotal('guard')/100))));
-  p.hp-=loss;if(loss>0)fx.push({x:p.x,y:p.y-95,t:.85,max:.85,damage:true,playerDamage:true,value:loss});
+  p.hp-=loss;if(loss>0){if(playerAttackEvent||rapidBurst)p.attT=0;cancelPlayerAttack();rapidBurst=null;}if(loss>0)fx.push({x:p.x,y:p.y-95,t:.85,max:.85,damage:true,playerDamage:true,value:loss});
   invuln=immunity;
   playerHurtT=playerHurtDuration;
   playerHurtFace=p.face;
 }
-function enemyHeavyRadius(e){return rareBase(e.monsterId)==='cliffGuard'?120:(e.monsterId==='sentinel'||e.monsterId==='moonGuard')?105:150}function bossPhase(e){if(!['cliffBoss','fieldBoss','frostBoss','moonBoss','passWarden','realmKeeper','tideKeeper'].includes(e.monsterId))return 1;return e.hp<=e.max*.25?3:e.hp<=e.max*.6?2:1}function cliffEnraged(e){return e.monsterId==='cliffBoss'&&bossPhase(e)>=2}function bossVolleyCount(e){return ['moonBoss','passWarden'].includes(e.monsterId)?7:['cliffBoss','frostBoss'].includes(e.monsterId)?5:3}function bossVolley(e){const angle=Number.isFinite(e.volleyAngle)?e.volleyAngle:Math.atan2(p.y-e.y,p.x-e.x),count=bossVolleyCount(e);for(let i=0;i<count;i++){const a=angle+(i-(count-1)/2)*.22;projectiles.push({x:e.x,y:e.y,dx:Math.cos(a),dy:Math.sin(a),speed:310,life:1.3,dmg:e.monsterId==='passWarden'?40:e.monsterId==='moonBoss'?38:e.monsterId==='frostBoss'?32:e.monsterId==='cliffBoss'?26:20,enemy:true})}}function bossHeavy(e){e.artStrike=.25;fx.push({x:e.x,y:e.y,t:.32,max:.32,heavy:true});shake=12;flash=.09;if(dist(p,e)<enemyHeavyRadius(e)&&invuln<=0){hurtPlayer(e.monsterId==='passWarden'?(bossPhase(e)>=2?66:58):e.monsterId==='moonBoss'?(bossPhase(e)>=2?64:54):e.monsterId==='frostBoss'?(bossPhase(e)>=2?54:46):e.monsterId==='rareCliff'?38:rareBase(e.monsterId)==='cliffGuard'?32:e.monsterId==='moonGuard'?40:e.monsterId==='sentinel'?26:e.monsterId==='cliffBoss'?(cliffEnraged(e)?44:36):28,.55);p.x=clamp(p.x+(p.x>=e.x?1:-1)*80,70,1210)}else if(dist(p,e)<enemyHeavyRadius(e)&&invuln>0){fx.push({x:p.x,y:p.y,t:.45,max:.45,dodged:true})}}function startCharge(e){let dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;e.chargeDX=dx/d;e.chargeDY=dy/d;e.chargeWarn=.72;e.chargeHit=false;e.cd=2.1}function beginCharge(e){e.chargeT=.48;fx.push({x:e.x,y:e.y,t:.48,max:.48,charge:true,dx:e.chargeDX,dy:e.chargeDY})}
+function enemyHeavyRadius(){return enemyMoves.bossHeavy.reach;}
+function bossPhase(e){
+ if(!['cliffBoss','fieldBoss','frostBoss','moonBoss','passWarden','realmKeeper','tideKeeper'].includes(e.monsterId))return 1;
+ return e.hp<=e.max*.25?3:e.hp<=e.max*.6?2:1;
+}
+function bossVolleyCount(e){
+ return ['moonBoss','passWarden'].includes(e.monsterId)?7:['cliffBoss','frostBoss','realmKeeper','tideKeeper'].includes(e.monsterId)?5:3;
+}
+function bossVolley(e){
+ const count=bossVolleyCount(e);
+ const damage=Math.round(monsterProfile(e).attack*.67);
+ for(let i=0;i<count;i++){
+  const a=e.volleyAngle+(i-(count-1)/2)*.22;
+  projectiles.push({x:e.x,y:e.y,dx:Math.cos(a),dy:Math.sin(a),speed:310,life:1.3,dmg:damage,enemy:true});
+ }
+}
 let last;
 function loop(now){
   const dt=Math.min(.033,(now-(last??now))/1000);
@@ -1265,15 +1421,8 @@ function loop(now){
 }
 function update(dt){if(offlineRecord)return;potionCD=Math.max(0,potionCD-dt);if(npcDialogue||shopOpen||questOpen||sectOpen)return;if(inventory.length)normalizeEquippedWeapon();if(win||gameOver||bagOpen||statsOpen||martialOpen||worldMapOpen||huntPanel||challengePanel||challengeRun?.phase==="result")return;tickHuntingRespawn(dt);chestNoticeT=Math.max(0,chestNoticeT-dt);p.attT=Math.max(0,p.attT-dt);p.dodgeT=Math.max(0,p.dodgeT-dt);playerHurtT=Math.max(0,playerHurtT-dt);invuln=Math.max(0,invuln-dt);secondaryCD=Math.max(0,secondaryCD-dt);skillCD=Math.max(0,skillCD-dt);sweepCD=Math.max(0,sweepCD-dt);comboT=Math.max(0,comboT-dt);comboPop=Math.max(0,comboPop-dt);shake=Math.max(0,shake-28*dt);flash=Math.max(0,flash-dt);if(comboT===0)combo=0;fx.forEach(f=>f.t-=dt);fx=fx.filter(f=>f.t>0);let [dx,dy]=huntSession?autoHuntDirection(dt):[joy.dx,joy.dy];const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}if(Math.abs(dx)>.08)p.face=Math.sign(dx);const classDodging=!!classDodgeMove;
   if(classDodgeMove)advanceClassDodgeMove();
-  const wolfMoving=!!wolfDash;if(wolfDash){if(!wolfEquipped())wolfDash=null;else{const step=Math.min(wolfDash.remaining,wolfDash.speed*dt),before=p.x,face=wolfDash.face;p.x=clamp(p.x+face*step,70,1210);wolfDash.remaining-=step;fx.push({x:(before+p.x)/2,y:p.y,t:.3,max:.3,wolfTrail:true,face});if(wolfDash.remaining<=.00001||p.x===70||p.x===1210)wolfDash=null}}if(p.attT<=0&&!wolfMoving&&!classDodging){const moveSpeed=p.speed*(waterEquipped()?1.12:1)*tideFooting(p);p.x=clamp(p.x+dx*moveSpeed*dt,70,1210);p.y=clamp(p.y+dy*moveSpeed*.72*dt,185,555)}keepOnRoad(p,33,70,1210);if(rapidBurst){rapidBurst.t-=dt;while(rapidBurst&&rapidBurst.t<=0){if(p.dodgeT>0||weaponType()!=='弓'){rapidBurst=null;break}fireRapidArrow(rapidBurst);rapidBurst.left--;rapidBurst.t+=.14;if(rapidBurst.left===0)rapidBurst=null}}projectiles.forEach(a=>{a.x+=a.dx*a.speed*dt;a.y+=a.dy*a.speed*dt;a.life-=dt;if(a.life<=0)return;
-  if(a.enemy){
-    if(dist(a,p)<29){
-      if(invuln<=0)hurtPlayer(a.dmg,.45);
-      a.life=0;
-    }
-    return;
-  }
-  if(a.life>0){for(const e of enemies){if(e.hp>0&&!e.returning&&canDamageHuntTarget(e)&&dist(a,e)<42){if(a.pierceHits){if(a.pierceHits.has(e)||e.returning)continue;a.pierceHits.add(e);damageEnemy(e,a.dmg,a.dx*25,.08);if(a.pierceHits.size===1)gainProficiency('cloud',1);else if(a.pierceHits.size===2)addProficiency('cloud',2);continue}if(a.rapidHits)a.rapidHits.add(e);damageEnemy(e,a.dmg,a.dx*25,.08);a.life=0;break}}}});projectiles=projectiles.filter(a=>a.life>0&&a.x>-30&&a.x<W+30&&a.y>120&&a.y<620);if(rapidCastHits&&!rapidBurst&&!projectiles.some(a=>a.rapidHits===rapidCastHits))finishRapidCast();enemies.forEach(e=>{if(e.hp<=0)return;e.cd=Math.max(0,e.cd-dt);e.down=Math.max(0,e.down-dt);e.hit=Math.max(0,e.hit-dt);e.artStrike=Math.max(0,(e.artStrike||0)-dt);if(!huntingAI(e,dt))return;if(e.monsterId==='realmKeeper'&&(challengeRun?.shield||challengeRun?.ring))return;if(e.archer){updateBanditArcher(e,dt);return}if((e.boss||(e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf')&&e.chargeT>0){e.chargeT=Math.max(0,e.chargeT-dt);e.x=clamp(e.x+e.chargeDX*520*dt,55,1225);e.y=clamp(e.y+e.chargeDY*390*dt,180,560);if(!e.chargeHit&&dist(p,e)<75){e.chargeHit=true;if(invuln<=0){hurtPlayer(e.monsterId==='passWarden'?55:e.monsterId==='moonBoss'?52:e.monsterId==='frostBoss'?44:e.monsterId==='rarePine'?29:rareBase(e.monsterId)==='pineWolf'?23:e.monsterId==='moonCaptain'?45:e.monsterId==='commander'?25:e.monsterId==='cliffBoss'?(cliffEnraged(e)?38:32):22,.55);p.x=clamp(p.x+e.chargeDX*75,70,1210);p.y=clamp(p.y+e.chargeDY*50,185,555);shake=10}else fx.push({x:p.x,y:p.y,t:.45,max:.45,dodged:true})}return}if((e.boss||(e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf')&&e.chargeWarn>0){let before=e.chargeWarn;e.chargeWarn=Math.max(0,e.chargeWarn-dt);if(before>0&&e.chargeWarn===0)beginCharge(e);return}if(e.warn>0){let before=e.warn;e.warn=Math.max(0,e.warn-dt);if((e.boss||(e.monsterId==='sentinel'||e.monsterId==='moonGuard')||rareBase(e.monsterId)==='cliffGuard')&&before>0&&e.warn===0){if(e.volleyPending){e.volleyPending=false;bossVolley(e)}else bossHeavy(e);}return}if(e.down>0||e.hit>0)return;let d=dist(p,e),spd=e.boss?82:rareBase(e.monsterId)==='pineWolf'?175:e.monsterId==='raider'?145:rareBase(e.monsterId)==='cliffGuard'?75:105;if(d>(e.boss?(bossPhase(e)>=2&&e.nextMove===2?280:95):70)){e.x+=(p.x-e.x)/d*spd*dt;e.y+=(p.y-e.y)/d*(e.boss?68:82)*dt}else if(e.cd<=0){if((e.monsterId==='sentinel'||e.monsterId==='moonGuard')||rareBase(e.monsterId)==='cliffGuard'){e.warn=rareBase(e.monsterId)==='cliffGuard'?1:.75;e.cd=1.8;}else if((e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf'){startCharge(e);}else if(e.boss){const phase=bossPhase(e);if(e.nextMove===2&&phase>=2){e.volleyPending=true;e.volleyAngle=Math.atan2(p.y-e.y,p.x-e.x);e.warn=.9;e.cd=phase===3?1.15:1.7;e.nextMove=0}else if(e.nextMove===1){startCharge(e);e.nextMove=phase>=2?2:0}else{e.warn=phase===3?.6:phase===2?.7:.85;e.cd=phase===3?1.1:phase===2?1.35:1.6;e.artFace=p.x<e.x?-1:1;e.nextMove=1}}else{e.cd=e.monsterId==='raider'?.8:1.15;e.artStrike=.24;e.artFace=p.x<e.x?-1:1;if(invuln<=0){hurtPlayer(monsterProfile(e).attack,.45);p.x+=(p.x>=e.x?1:-1)*28;shake=5}}}});
+  const wolfMoving=!!wolfDash;if(wolfDash){if(!wolfEquipped())wolfDash=null;else{const step=Math.min(wolfDash.remaining,wolfDash.speed*dt),before=p.x,face=wolfDash.face;p.x=clamp(p.x+face*step,70,1210);wolfDash.remaining-=step;fx.push({x:(before+p.x)/2,y:p.y,t:.3,max:.3,wolfTrail:true,face});if(wolfDash.remaining<=.00001||p.x===70||p.x===1210)wolfDash=null}}if(p.attT<=0&&!wolfMoving&&!classDodging){const moveSpeed=p.speed*(waterEquipped()?1.12:1)*tideFooting(p);p.x=clamp(p.x+dx*moveSpeed*dt,70,1210);p.y=clamp(p.y+dy*moveSpeed*.72*dt,185,555)}keepOnRoad(p,33,70,1210);if(rapidBurst){rapidBurst.t-=dt;while(rapidBurst&&rapidBurst.t<=0){if(p.dodgeT>0||weaponType()!=='弓'){rapidBurst=null;break}fireRapidArrow(rapidBurst);rapidBurst.left--;rapidBurst.t+=playerAttackTiming.rapid.interval;if(rapidBurst.left===0)rapidBurst=null}}advanceProjectiles(dt);resolvePlayerAttack(dt);flushPlayerAttackBuffer();if(rapidCastHits&&!rapidBurst&&!projectiles.some(a=>a.rapidHits===rapidCastHits))finishRapidCast();for(const enemy of enemies)updateEnemyCombat(enemy,dt);
+  if(fx.length>120)fx.splice(0,fx.length-120);
   if(mapId===1){
     keepOnRoad(p,33,70,1210);
     for(const enemy of enemies){
@@ -2250,7 +2399,7 @@ function drawCombatHUD(route){
   }
   ctx.restore();
 }
-function draw(){const route=activeQuestRoute();ctx.clearRect(0,0,W,H);ctx.save();if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);if(mapId===1){drawChapterScenery()}else if(mapId===3){ctx.fillStyle='#a5a77a';ctx.fillRect(0,0,W,H);ctx.fillStyle='#c6b18a';ctx.fillRect(0,330,W,220);ctx.fillStyle='#5c4937';for(const x of [180,470,760]){ctx.fillRect(x,160,210,140);ctx.beginPath();ctx.moveTo(x-20,160);ctx.lineTo(x+105,85);ctx.lineTo(x+230,160);ctx.fill()}ctx.fillStyle='#fff1bb';ctx.font='bold 24px sans-serif';ctx.textAlign='center';ctx.fillText('竹林村・安全區',640,320)}else{let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#59666c');g.addColorStop(.42,'#7d8063');g.addColorStop(1,'#5d553f');ctx.fillStyle=g;ctx.fillRect(-20,-20,W+40,H+40);ctx.fillStyle='#343c35';ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(180,185);ctx.lineTo(370,285);ctx.lineTo(610,170);ctx.lineTo(850,285);ctx.lineTo(1060,175);ctx.lineTo(1280,275);ctx.lineTo(1280,400);ctx.lineTo(0,400);ctx.fill();ctx.fillStyle='#6c5539';ctx.fillRect(0,535,1280,45);ctx.fillStyle='#4a3425';for(let x=760;x<1240;x+=42){ctx.fillRect(x,235,24,220);ctx.beginPath();ctx.moveTo(x,235);ctx.lineTo(x+12,205);ctx.lineTo(x+24,235);ctx.fill()}ctx.fillStyle='#2d2119';ctx.fillRect(930,290,150,170);ctx.fillStyle='#c8a45b';ctx.font='bold 24px sans-serif';ctx.textAlign='center';ctx.fillText(mapId===10?'落星隘・烽火臺':'黑風寨',1005,335)}if(mapId===11)drawTideCrossing();if(!challengeRun)drawWorldPortals(route?route.next:firstCommissionNextMap());drawRealmWarning();drawChests();drawVillageNPCs();if(!drawPlayerHurt()){if(playerJob==='劍俠')drawSwordsman();else if(playerJob==='遊俠'&&rangerSpriteReady)drawRanger();else if(playerJob==='武者'&&spearmanSpriteReady)drawSpearman();else{ctx.globalAlpha=.25;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(p.x,p.y+33,36,13,0,0,7);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle=p.dodgeT>0?'#e8f3ff':'#e6d6b7';ctx.beginPath();ctx.arc(p.x,p.y-20,18,0,7);ctx.fill();ctx.fillStyle='#355f82';ctx.fillRect(p.x-20,p.y-3,40,48);if(weaponType()==='弓'){ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.face,1);ctx.strokeStyle='#b98a55';ctx.lineWidth=5;ctx.beginPath();ctx.arc(18,10,25,-1.2,1.2);ctx.stroke();ctx.strokeStyle='#eee';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(27,-13);ctx.lineTo(27,33);ctx.stroke();ctx.restore()}else if(weaponType()==='長槍'){ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.face,1);ctx.strokeStyle='#9b6a3c';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-18,18);ctx.lineTo(78,-12);ctx.stroke();ctx.fillStyle='#ddd';ctx.beginPath();ctx.moveTo(90,-16);ctx.lineTo(72,-22);ctx.lineTo(76,-5);ctx.fill();ctx.restore()}else{ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.face,1);ctx.strokeStyle='#ddd';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(10,10);ctx.lineTo(48,-5);ctx.stroke();ctx.restore()}}}ctx.fillStyle='white';ctx.font='18px sans-serif';ctx.textAlign='center';ctx.fillText(playerName,p.x,p.y-70);drawStageExit();enemies.forEach(e=>{if(e.hp<=0)return;if((e.boss||(e.monsterId==='sentinel'||e.monsterId==='moonGuard')||rareBase(e.monsterId)==='cliffGuard')&&e.warn>0){ctx.fillStyle='#ff302f33';ctx.beginPath();if(e.volleyPending&&Number.isFinite(e.volleyAngle)){const spread=bossVolleyCount(e)*.11;ctx.moveTo(e.x,e.y);ctx.arc(e.x,e.y,403,e.volleyAngle-spread,e.volleyAngle+spread);ctx.closePath()}else ctx.arc(e.x,e.y,enemyHeavyRadius(e),0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ff453a';ctx.lineWidth=6;ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 24px sans-serif';ctx.fillText(e.volleyPending?'扇形斬擊！':'危險！',e.x,e.y-100)}if((e.boss||(e.monsterId==='commander'||e.monsterId==='moonCaptain')||rareBase(e.monsterId)==='pineWolf')&&e.chargeWarn>0){ctx.save();ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(e.chargeDY,e.chargeDX));ctx.fillStyle='#ff453a33';ctx.fillRect(0,-42,420,84);ctx.strokeStyle='#ff453a';ctx.lineWidth=5;ctx.strokeRect(0,-42,420,84);ctx.restore();ctx.fillStyle='white';ctx.font='bold 24px sans-serif';ctx.fillText('衝撞！',e.x,e.y-100)}if(e.archer&&banditArcherReady)drawBanditArcher(e);else if(banditSpriteReady)drawBandit(e);else{ctx.globalAlpha=e.down>0?.55:1;ctx.fillStyle=e.hit>0?'#fff':(e.boss?'#351c1c':'#532f2f');ctx.fillRect(e.x-(e.boss?28:20),e.y-5,e.boss?56:40,e.boss?62:48);ctx.fillStyle=e.hit>0?'#fff':'#c9a889';ctx.beginPath();ctx.arc(e.x,e.y-(e.boss?28:22),e.boss?22:17,0,7);ctx.fill();ctx.globalAlpha=1;}bar(e.x-(e.boss?55:34),e.y-(e.boss?83:63),e.boss?110:68,e.boss?12:9,e.hp,e.max,e.boss?'#b51f2e':'#d94d45');if(!e.boss){ctx.save();ctx.textAlign='center';ctx.fillStyle=monsterProfile(e).rank==='首領'?'#ffc35c':monsterProfile(e).rank==='精英'?'#c395ff':'#f1e4c8';ctx.font='14px sans-serif';ctx.fillText('Lv.'+monsterLevel(e)+' '+monsterProfile(e).name,e.x,e.y-70);ctx.restore()}if(e.boss&&e.warn<=0&&e.chargeWarn<=0){ctx.fillStyle='white';ctx.font='bold 18px sans-serif';ctx.fillText(monsterProfile(e).name+(bossPhase(e)>1?'｜第'+bossPhase(e)+'階段':''),e.x,e.y-91)}});projectiles.forEach(a=>{ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(a.dy,a.dx));ctx.strokeStyle=a.enemy?'#ff8d69':'#fff4b0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(14,0);ctx.stroke();ctx.fillStyle=a.enemy?'#ff8d69':'#fff4b0';ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(6,-5);ctx.lineTo(6,5);ctx.fill();ctx.restore()});for(const drop of [...groundDrops,...(loot&&!loot.picked?[loot]:[])]){ctx.fillStyle=qualityTiers[itemData[drop.name]?.tier||0].color;ctx.font='bold 22px sans-serif';ctx.fillText('✦ '+drop.name,drop.x,drop.y-20)}fx.forEach(f=>{let a=f.t/f.max;ctx.save();ctx.globalAlpha=a;if(f.message){if(f.ore)drawOreIcon(f.x-110,f.y-25,25);ctx.fillStyle='#ffdd88';ctx.font='bold 24px sans-serif';ctx.fillText(f.message,f.x,f.y)}else if(f.damage){ctx.fillStyle=f.playerDamage?'#ff5353':'#fff4b0';ctx.font='bold 30px sans-serif';ctx.fillText('-'+f.value,f.x,f.y-(1-a)*32)}else if(f.exp){ctx.fillStyle='#8deaff';ctx.font='bold 22px sans-serif';ctx.fillText('EXP +'+f.value,f.x,f.y-(1-a)*28)}else if(f.levelup){ctx.fillStyle='#fff4b0';ctx.font='bold 34px sans-serif';ctx.fillText('升級！ Lv.'+f.value+'　能力點 +3　武學點 +1',f.x,f.y-(1-a)*38)}else if(f.map){ctx.fillStyle='#fff4b0';ctx.font='bold 42px sans-serif';ctx.fillText('進入 '+f.name,W/2,170)}else if(f.skill){ctx.save();ctx.globalAlpha=a*.68;ctx.translate(f.x,f.y);ctx.scale(f.face||1,1);ctx.strokeStyle=f.peidao?'#ffd45a':'#8deaff';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=f.peidao?18:0;ctx.lineWidth=f.peidao?12:10;let reach=(f.peidao?225:165)*(1-a)+40;if(f.peidao){for(let offset of [-27,27]){ctx.beginPath();ctx.arc(0,offset,reach,-1.05,1.05);ctx.stroke();ctx.strokeStyle='#fff2b5';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#ffd45a';ctx.lineWidth=12}}else{ctx.beginPath();ctx.arc(0,0,reach,-1.05,1.05);ctx.stroke()}ctx.restore()}else if(f.wolfTrail){ctx.translate(f.x,f.y);ctx.scale(f.face,1);ctx.fillStyle='#ffd66a';ctx.globalAlpha=a*.3;ctx.beginPath();ctx.arc(0,-20,18,0,Math.PI*2);ctx.fill();ctx.fillRect(-20,-3,40,48);ctx.globalAlpha=a;ctx.strokeStyle='#ffe69a';ctx.lineWidth=4;for(let offset of [-20,0,20]){ctx.beginPath();ctx.moveTo(-65-(1-a)*35,offset);ctx.lineTo(-12,offset-6);ctx.stroke()}}else if(f.waterTrail){ctx.strokeStyle='#a6e7ff';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(f.x,f.y+32,18+(1-a)*38,7+(1-a)*13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#b8eeff';ctx.globalAlpha=a*.24;ctx.beginPath();ctx.arc(f.x,f.y-20,18,0,Math.PI*2);ctx.fill();ctx.fillRect(f.x-20,f.y-3,40,48)}else if(f.sweep){ctx.translate(f.x,f.y);ctx.scale(f.face,1);const reach=70+190*(1-a);ctx.fillStyle='#69ffd533';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,reach,-1.3,1.3);ctx.closePath();ctx.fill();ctx.shadowColor='#69ffd5';ctx.shadowBlur=16;for(let r of [reach,reach-24]){ctx.strokeStyle=r===reach?'#69ffd5':'#effff6';ctx.lineWidth=r===reach?15:5;ctx.beginPath();ctx.arc(0,0,r,-1.3,1.3);ctx.stroke()}ctx.rotate(-1.3+2.6*(1-a));ctx.strokeStyle='#effff6';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(reach,0);ctx.stroke()}else if(f.spear){ctx.save();ctx.translate(f.x,f.y);ctx.scale(f.face,1);ctx.strokeStyle='#ffe0a0';ctx.lineWidth=12;ctx.beginPath();ctx.arc(0,0,175,-1.05,1.05);ctx.stroke();ctx.restore()}else if(f.spawn){ctx.fillStyle='#b51f2e';ctx.font='bold 42px sans-serif';ctx.fillText('強敵來襲',W/2,170)}else if(f.wave){ctx.fillStyle='#fff4b0';ctx.font='bold 40px sans-serif';ctx.fillText(f.name+' 敵人來襲',W/2,170)}else if(f.death){ctx.fillStyle='#fff';for(let i=0;i<6;i++)ctx.fillRect(f.x+Math.cos(i)*45*(1-a),f.y+Math.sin(i)*35*(1-a),6,6)}else if(f.heavy){ctx.strokeStyle='#ffdd66';ctx.lineWidth=16;ctx.beginPath();ctx.arc(f.x,f.y,150*(1-a)+30,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ff453a55';ctx.beginPath();ctx.arc(f.x,f.y,145,0,Math.PI*2);ctx.fill()}else if(f.charge){ctx.strokeStyle='#ffcc66';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(f.x-f.dx*20,f.y-f.dy*20);ctx.lineTo(f.x-f.dx*130,f.y-f.dy*130);ctx.stroke()}else if(f.dodged){ctx.fillStyle='#8deaff';ctx.font='bold 30px sans-serif';ctx.fillText('閃避成功！',f.x,f.y-75)}else if(f.pick){ctx.fillStyle='#fff4b0';ctx.font='bold 26px sans-serif';ctx.fillText('獲得 '+f.name,f.x,f.y-80)}else if(f.needSword){ctx.fillStyle='#ffdd88';ctx.font='bold 24px sans-serif';ctx.fillText(swordName()+'需要裝備劍',f.x,f.y-80)}else if(f.bow){ctx.strokeStyle='#fff4b0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(f.x-12,f.y);ctx.lineTo(f.x+12,f.y);ctx.stroke()}else{ctx.save();ctx.translate(f.x,f.y);ctx.scale(f.face||1,1);ctx.strokeStyle=f.big?'#fff4b0':'#fff';ctx.lineWidth=f.big?12:7;ctx.beginPath();ctx.arc(0,0,f.big?70:45,-1.1,1.1);ctx.stroke();ctx.restore()}ctx.restore()});if(comboPop>0&&combo>1){ctx.fillStyle='#fff4b0';ctx.font='bold 34px sans-serif';ctx.fillText(combo+' HIT',p.x,p.y-92)}ctx.restore();if(flash>0){ctx.fillStyle='#ffffff22';ctx.fillRect(0,0,W,H)}
+function draw(){const route=activeQuestRoute();ctx.clearRect(0,0,W,H);ctx.save();if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);if(mapId===1){drawChapterScenery()}else if(mapId===3){ctx.fillStyle='#a5a77a';ctx.fillRect(0,0,W,H);ctx.fillStyle='#c6b18a';ctx.fillRect(0,330,W,220);ctx.fillStyle='#5c4937';for(const x of [180,470,760]){ctx.fillRect(x,160,210,140);ctx.beginPath();ctx.moveTo(x-20,160);ctx.lineTo(x+105,85);ctx.lineTo(x+230,160);ctx.fill()}ctx.fillStyle='#fff1bb';ctx.font='bold 24px sans-serif';ctx.textAlign='center';ctx.fillText('竹林村・安全區',640,320)}else{let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#59666c');g.addColorStop(.42,'#7d8063');g.addColorStop(1,'#5d553f');ctx.fillStyle=g;ctx.fillRect(-20,-20,W+40,H+40);ctx.fillStyle='#343c35';ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(180,185);ctx.lineTo(370,285);ctx.lineTo(610,170);ctx.lineTo(850,285);ctx.lineTo(1060,175);ctx.lineTo(1280,275);ctx.lineTo(1280,400);ctx.lineTo(0,400);ctx.fill();ctx.fillStyle='#6c5539';ctx.fillRect(0,535,1280,45);ctx.fillStyle='#4a3425';for(let x=760;x<1240;x+=42){ctx.fillRect(x,235,24,220);ctx.beginPath();ctx.moveTo(x,235);ctx.lineTo(x+12,205);ctx.lineTo(x+24,235);ctx.fill()}ctx.fillStyle='#2d2119';ctx.fillRect(930,290,150,170);ctx.fillStyle='#c8a45b';ctx.font='bold 24px sans-serif';ctx.textAlign='center';ctx.fillText(mapId===10?'落星隘・烽火臺':'黑風寨',1005,335)}if(mapId===11)drawTideCrossing();if(!challengeRun)drawWorldPortals(route?route.next:firstCommissionNextMap());drawLocalWaystation();drawRealmWarning();drawChests();drawVillageNPCs();if(!drawPlayerHurt()){if(playerJob==='劍俠')drawSwordsman();else if(playerJob==='遊俠'&&rangerSpriteReady)drawRanger();else if(playerJob==='武者'&&spearmanSpriteReady)drawSpearman();else{ctx.globalAlpha=.25;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(p.x,p.y+33,36,13,0,0,7);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle=p.dodgeT>0?'#e8f3ff':'#e6d6b7';ctx.beginPath();ctx.arc(p.x,p.y-20,18,0,7);ctx.fill();ctx.fillStyle='#355f82';ctx.fillRect(p.x-20,p.y-3,40,48);if(weaponType()==='弓'){ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.face,1);ctx.strokeStyle='#b98a55';ctx.lineWidth=5;ctx.beginPath();ctx.arc(18,10,25,-1.2,1.2);ctx.stroke();ctx.strokeStyle='#eee';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(27,-13);ctx.lineTo(27,33);ctx.stroke();ctx.restore()}else if(weaponType()==='長槍'){ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.face,1);ctx.strokeStyle='#9b6a3c';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-18,18);ctx.lineTo(78,-12);ctx.stroke();ctx.fillStyle='#ddd';ctx.beginPath();ctx.moveTo(90,-16);ctx.lineTo(72,-22);ctx.lineTo(76,-5);ctx.fill();ctx.restore()}else{ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.face,1);ctx.strokeStyle='#ddd';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(10,10);ctx.lineTo(48,-5);ctx.stroke();ctx.restore()}}}ctx.fillStyle='white';ctx.font='18px sans-serif';ctx.textAlign='center';ctx.fillText(playerName,p.x,p.y-70);drawStageExit();enemies.forEach(e=>{if(e.hp<=0)return;drawSpecialEnemyPreview(e);if(e.archer&&banditArcherReady)drawBanditArcher(e);else if(banditSpriteReady)drawBandit(e);else{ctx.globalAlpha=e.down>0?.55:1;ctx.fillStyle=e.hit>0?'#fff':(e.boss?'#351c1c':'#532f2f');ctx.fillRect(e.x-(e.boss?28:20),e.y-5,e.boss?56:40,e.boss?62:48);ctx.fillStyle=e.hit>0?'#fff':'#c9a889';ctx.beginPath();ctx.arc(e.x,e.y-(e.boss?28:22),e.boss?22:17,0,7);ctx.fill();ctx.globalAlpha=1;}drawEnemyWindup(e);bar(e.x-(e.boss?55:34),e.y-(e.boss?83:63),e.boss?110:68,e.boss?12:9,e.hp,e.max,e.boss?'#b51f2e':'#d94d45');if(!e.boss){ctx.save();ctx.textAlign='center';ctx.fillStyle=monsterProfile(e).rank==='首領'?'#ffc35c':monsterProfile(e).rank==='精英'?'#c395ff':'#f1e4c8';ctx.font='14px sans-serif';ctx.fillText('Lv.'+monsterLevel(e)+' '+monsterProfile(e).name,e.x,e.y-70);ctx.restore()}if(e.boss&&e.warn<=0&&e.chargeWarn<=0){ctx.fillStyle='white';ctx.font='bold 18px sans-serif';ctx.fillText(monsterProfile(e).name+(bossPhase(e)>1?'｜第'+bossPhase(e)+'階段':''),e.x,e.y-91)}});projectiles.forEach(a=>{ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(a.dy,a.dx));ctx.strokeStyle=a.enemy?'#ff8d69':'#fff4b0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(14,0);ctx.stroke();ctx.fillStyle=a.enemy?'#ff8d69':'#fff4b0';ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(6,-5);ctx.lineTo(6,5);ctx.fill();ctx.restore()});for(const drop of [...groundDrops,...(loot&&!loot.picked?[loot]:[])]){ctx.fillStyle=qualityTiers[itemData[drop.name]?.tier||0].color;ctx.font='bold 22px sans-serif';ctx.fillText('✦ '+drop.name,drop.x,drop.y-20)}fx.forEach(f=>{let a=f.t/f.max;ctx.save();ctx.globalAlpha=a;if(f.message){if(f.ore)drawOreIcon(f.x-110,f.y-25,25);ctx.fillStyle='#ffdd88';ctx.font='bold 24px sans-serif';ctx.fillText(f.message,f.x,f.y)}else if(f.damage){ctx.fillStyle=f.playerDamage?'#ff5353':'#fff4b0';ctx.font='bold 30px sans-serif';ctx.fillText('-'+f.value,f.x,f.y-(1-a)*32)}else if(f.exp){ctx.fillStyle='#8deaff';ctx.font='bold 22px sans-serif';ctx.fillText('EXP +'+f.value,f.x,f.y-(1-a)*28)}else if(f.levelup){ctx.fillStyle='#fff4b0';ctx.font='bold 34px sans-serif';ctx.fillText('升級！ Lv.'+f.value+'　能力點 +3　武學點 +1',f.x,f.y-(1-a)*38)}else if(f.map){ctx.fillStyle='#fff4b0';ctx.font='bold 42px sans-serif';ctx.fillText('進入 '+f.name,W/2,170)}else if(f.skill){ctx.save();ctx.globalAlpha=a*.68;ctx.translate(f.x,f.y);ctx.scale(f.face||1,1);ctx.strokeStyle=f.peidao?'#ffd45a':'#8deaff';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=f.peidao?18:0;ctx.lineWidth=f.peidao?12:10;let reach=(f.peidao?225:165)*(1-a)+40;if(f.peidao){for(let offset of [-27,27]){ctx.beginPath();ctx.arc(0,offset,reach,-1.05,1.05);ctx.stroke();ctx.strokeStyle='#fff2b5';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#ffd45a';ctx.lineWidth=12}}else{ctx.beginPath();ctx.arc(0,0,reach,-1.05,1.05);ctx.stroke()}ctx.restore()}else if(f.wolfTrail){ctx.translate(f.x,f.y);ctx.scale(f.face,1);ctx.fillStyle='#ffd66a';ctx.globalAlpha=a*.3;ctx.beginPath();ctx.arc(0,-20,18,0,Math.PI*2);ctx.fill();ctx.fillRect(-20,-3,40,48);ctx.globalAlpha=a;ctx.strokeStyle='#ffe69a';ctx.lineWidth=4;for(let offset of [-20,0,20]){ctx.beginPath();ctx.moveTo(-65-(1-a)*35,offset);ctx.lineTo(-12,offset-6);ctx.stroke()}}else if(f.waterTrail){ctx.strokeStyle='#a6e7ff';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(f.x,f.y+32,18+(1-a)*38,7+(1-a)*13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#b8eeff';ctx.globalAlpha=a*.24;ctx.beginPath();ctx.arc(f.x,f.y-20,18,0,Math.PI*2);ctx.fill();ctx.fillRect(f.x-20,f.y-3,40,48)}else if(f.sweep){ctx.translate(f.x,f.y);ctx.scale(f.face,1);const reach=70+190*(1-a);ctx.fillStyle='#69ffd533';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,reach,-1.3,1.3);ctx.closePath();ctx.fill();ctx.shadowColor='#69ffd5';ctx.shadowBlur=16;for(let r of [reach,reach-24]){ctx.strokeStyle=r===reach?'#69ffd5':'#effff6';ctx.lineWidth=r===reach?15:5;ctx.beginPath();ctx.arc(0,0,r,-1.3,1.3);ctx.stroke()}ctx.rotate(-1.3+2.6*(1-a));ctx.strokeStyle='#effff6';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(reach,0);ctx.stroke()}else if(f.spear){ctx.save();ctx.translate(f.x,f.y);ctx.scale(f.face,1);ctx.strokeStyle='#ffe0a0';ctx.lineWidth=12;ctx.beginPath();ctx.arc(0,0,175,-1.05,1.05);ctx.stroke();ctx.restore()}else if(f.spawn){ctx.fillStyle='#b51f2e';ctx.font='bold 42px sans-serif';ctx.fillText('強敵來襲',W/2,170)}else if(f.wave){ctx.fillStyle='#fff4b0';ctx.font='bold 40px sans-serif';ctx.fillText(f.name+' 敵人來襲',W/2,170)}else if(f.death){ctx.fillStyle='#fff';for(let i=0;i<6;i++)ctx.fillRect(f.x+Math.cos(i)*45*(1-a),f.y+Math.sin(i)*35*(1-a),6,6)}else if(f.heavy){ctx.strokeStyle='#ffdd66';ctx.lineWidth=16;ctx.beginPath();ctx.arc(f.x,f.y,150*(1-a)+30,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ff453a55';ctx.beginPath();ctx.arc(f.x,f.y,145,0,Math.PI*2);ctx.fill()}else if(f.charge){ctx.strokeStyle='#ffcc66';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(f.x-f.dx*20,f.y-f.dy*20);ctx.lineTo(f.x-f.dx*130,f.y-f.dy*130);ctx.stroke()}else if(f.dodged){ctx.fillStyle='#8deaff';ctx.font='bold 30px sans-serif';ctx.fillText('閃避成功！',f.x,f.y-75)}else if(f.pick){ctx.fillStyle='#fff4b0';ctx.font='bold 26px sans-serif';ctx.fillText('獲得 '+f.name,f.x,f.y-80)}else if(f.needSword){ctx.fillStyle='#ffdd88';ctx.font='bold 24px sans-serif';ctx.fillText(swordName()+'需要裝備劍',f.x,f.y-80)}else if(f.bow){ctx.strokeStyle='#fff4b0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(f.x-12,f.y);ctx.lineTo(f.x+12,f.y);ctx.stroke()}else{ctx.save();ctx.translate(f.x,f.y);ctx.scale(f.face||1,1);ctx.strokeStyle=f.big?'#fff4b0':'#fff';ctx.lineWidth=f.big?12:7;ctx.beginPath();ctx.arc(0,0,f.big?70:45,-1.1,1.1);ctx.stroke();ctx.restore()}ctx.restore()});if(comboPop>0&&combo>1){ctx.fillStyle='#fff4b0';ctx.font='bold 34px sans-serif';ctx.fillText(combo+' HIT',p.x,p.y-92)}ctx.restore();if(flash>0){ctx.fillStyle='#ffffff22';ctx.fillRect(0,0,W,H)}
 drawCombatHUD(route);if(win){ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 54px sans-serif';ctx.fillText('戰鬥勝利！',W/2,H/2-70);ctx.font='28px sans-serif';ctx.fillText('擊敗山賊頭目　Lv.'+level+'　EXP '+exp+'/'+expNeed(),W/2,H/2-20);ctx.fillStyle='#6a4a2d';ctx.fillRect(480,500,320,110);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(480,500,320,110);ctx.fillStyle='white';ctx.font='bold 30px sans-serif';ctx.fillText('前往黑風山寨外圍',W/2,568)}if(bagOpen){ctx.fillStyle='#000c';ctx.fillRect(0,0,W,H);ctx.fillStyle='#1e2935';ctx.fillRect(390,145,500,430);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(390,145,500,430);ctx.textAlign='left';ctx.fillStyle='white';ctx.font='bold 32px sans-serif';ctx.fillText('背包',425,176);for(const [i,[id,label]] of bagTabs.entries()){const x=425+i*144;hudPanel(x,185,140,33,bagTab===id);ctx.fillStyle='#f4ddb0';ctx.font='bold 18px sans-serif';ctx.fillText(label,x+20,208)}ctx.fillStyle='white';ctx.font='19px sans-serif';let bagAtk=atkBonus()+levelAtk()+(weaponType()==='弓'?agiAtk():weaponType()==='長槍'?spearStatAtk():strAtk());if(bagTab==='gear'){ctx.fillText('目前裝備：'+(baseName(equipped)||'無')+'　'+weaponType()+'　攻擊 +'+bagAtk,425,228);ctx.fillText('‹ 上頁',425,258);ctx.fillText('整理 '+(bagPage+1)+' / '+Math.max(1,Math.ceil(inventory.length/4)),550,258);ctx.fillText('下頁 ›',770,258);bagItems().forEach((name,i)=>{let d=itemDef(name),y=270+i*62,active=equipped===name||gear[d.slot]===name,q=qualityOf(name),tier=qualityTiers[q.tier];ctx.fillStyle=bagSelected===name?'#53654c':active?'#355f82':'#2b3540';ctx.fillRect(425,y,430,52);ctx.strokeStyle=tier.color;ctx.strokeRect(425,y,430,52);ctx.fillStyle=tier.color;ctx.font='bold 20px sans-serif';ctx.fillText('【'+tier.label+'】'+enhancedName(name),445,y+22,350);ctx.fillStyle='white';ctx.font='15px sans-serif';ctx.fillText((d.slot||d.type)+'　'+('攻擊 +'+itemStat(name,'atk')+' 防禦 +'+itemStat(name,'def')+(q.atk||q.def?' 詞條 '+(q.atk?'攻':'防')+'+'+(q.atk||q.def):''))+(active?'　【已裝備】':'　點擊比較'),445,y+43,350);ctx.fillStyle='#663333';ctx.fillRect(805,y,50,52);ctx.fillStyle='white';ctx.fillText('丟棄',810,y+30)});if(!pendingDiscard)drawGearDetail();}else{ctx.fillText(bagTab==='potion'?'恢復道具｜冷卻 '+potionCD.toFixed(1)+' 秒':'強化材料',425,250);drawSupplyRows()}ctx.textAlign='center';ctx.font='15px sans-serif';ctx.fillStyle='#ccc';ctx.fillText(bagTab==='gear'?'裝備容量：'+inventory.length+' / '+BAG_CAPACITY:'獨立堆疊，不占裝備容量',W/2,535);ctx.fillStyle=bagNotice?'#ffdd88':'#ccc';ctx.fillText(bagNotice||'再次點右上角「背包」關閉',W/2,558);if(pendingDiscard){ctx.fillStyle='#18212e';ctx.fillRect(420,540,440,40);ctx.fillStyle='white';ctx.fillText('取消',530,566);ctx.fillStyle='#ff9999';ctx.fillText('確認丟棄',750,566)}}if(statsOpen)drawCharacterPanel();if(martialOpen){ctx.fillStyle='#000c';ctx.fillRect(0,0,W,H);ctx.fillStyle='#1e2935';ctx.fillRect(350,105,580,510);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(350,105,580,510);ctx.textAlign='left';ctx.fillStyle='white';ctx.font='bold 32px sans-serif';ctx.fillText('武學',390,155);for(const tab of [{id:jobProfile().tab,name:jobProfile().label,x:650},{id:'light',name:'輕功',x:775}]){ctx.fillStyle=martialTab===tab.id?'#355f82':'#2b3540';ctx.fillRect(tab.x,112,110,48);ctx.fillStyle='white';ctx.font='bold 22px sans-serif';ctx.fillText(tab.name,tab.x+33,144)}ctx.fillStyle='#fff4b0';ctx.font='20px sans-serif';ctx.fillText('剩餘武學點：'+martialPoints,390,195);let rows=martialTab==='light'?[['水上漂',lightPath.water?'已學會':'未學會','被動｜移速+12%｜閃避距離+20%｜不限武器',!lightPath.water&&martialPoints>0,'water',!!lightPath.water],['奔狼步',lightPath.wolf?'已學會':'未學會','需水上漂｜閃距+60%｜閃速+30%｜平常移速不變',!!lightPath.water&&!lightPath.wolf&&martialPoints>0,'wolf',!!lightPath.wolf],['微風碎落','未開放','後續版本開放',false,'breeze',false]]:martialTab==='spear'?[['槍道','已掌握','普通長槍攻擊｜武者專屬',false,'basic',false],['橫掃',spearPath.sweep?'已學會':'未學會','傷害32＋加成｜範圍260｜冷卻3.8秒',!spearPath.sweep&&martialPoints>0,'sweep',!!spearPath.sweep],['破陣突刺',spearPath.thrust?'已學會':'未學會','Lv.8｜橫掃 Lv.3｜2武學點',secondaryReady(),'thrust',!!spearPath.thrust],['破陣槍','未開放','後續版本開放',false,'formation',false]]:martialTab==='bow'?[['基礎弓術','已掌握','普通弓箭射擊｜遊俠專屬',false,'basic',false],['連射',bowPath.rapid?'已學會':'未學會','三箭連發｜冷卻4秒',!bowPath.rapid&&martialPoints>0,'rapid',!!bowPath.rapid],['穿雲箭',bowPath.cloud?'已學會':'未學會','Lv.8｜連射 Lv.3｜2武學點',secondaryReady(),'cloud',!!bowPath.cloud]]:[['育德劍法','已學會','',false,'yude',true],['培道劍法',swordPath.peidao?'已學會':'未學會','育德 Lv.3｜傷害 46｜範圍 270｜冷卻 3.6秒',swordPath.yude>=3&&!swordPath.peidao&&martialPoints>0,'peidao',!!swordPath.peidao],['啟滌劍法',swordPath.qidi?'已學會':'未學會','Lv.8｜培道 Lv.3｜2武學點｜冷卻6秒',level>=8&&martialGrowth.peidao.level>=3&&!!swordPath.peidao&&martialPoints>=2&&!swordPath.qidi,'qidi',!!swordPath.qidi]];rows.forEach((r,i)=>{let y=martialTab==='spear'?220+i*72:235+i*90;ctx.fillStyle='#2b3540';ctx.fillRect(390,y,425,60);ctx.strokeStyle=i===0?'#8deaff':(i===1?'#c8a45b':'#777');ctx.strokeRect(390,y,425,60);ctx.fillStyle='white';ctx.font='bold 19px sans-serif';const key=r[4],growth=isLearnedMartial(key)?martialGrowth[key]:null;ctx.fillText(r[0]+'　'+(growth?'Lv.'+growth.level+' '+martialTiers[growth.tier].label:r[1]),400,y+24,245);ctx.fillStyle='#bbb';ctx.font='12px sans-serif';if(growth){
   const goal=proficiencyGoal(growth);
   ctx.fillText(growthHint(growth),400,y+41,405);
@@ -2264,7 +2413,7 @@ drawCombatHUD(route);if(win){ctx.fillStyle='#000b';ctx.fillRect(0,0,W,H);ctx.fil
 function resetA459NewCharacter(name,job){
  if(!jobProfiles[job])throw Error('職業不正確');
  rapidCastHits=null;
- playerName=name;playerJob=job;regionStates={};openedChests={};chestNoticeT=0;silver=0;enhancement={};forgeOre=0;potions={'金創藥':3,'回春丹':0};potionCD=0;shopOpen=false;shopPending=null;questStates={};firstCommissionEligible=true;bountyReputation=0;bountyLastDay='';questOpen=false;questNPC=null;sectId=null;sectOpen=false;sectArt=null;sectContribution=0;sectTrial=null;highTrial=null;sectRedeemed=false;
+ playerName=name;playerJob=job;visitedWorldAreas=new Set([1]);waystationPanel=false;waystationNotice='';regionStates={};openedChests={};chestNoticeT=0;silver=0;enhancement={};forgeOre=0;potions={'金創藥':3,'回春丹':0};potionCD=0;shopOpen=false;shopPending=null;questStates={};firstCommissionEligible=true;bountyReputation=0;bountyLastDay='';questOpen=false;questNPC=null;sectId=null;sectOpen=false;sectArt=null;sectContribution=0;sectTrial=null;highTrial=null;sectRedeemed=false;
  level=1;exp=0;stats={strength:10,vitality:10,agility:10,inner:10};
  statPoints=0;martialPoints=0;score=0;
  swordPath={yude:1,peidao:0,qidi:0};equippedSword='yude';secondarySkill=null;secondaryCD=0;
@@ -2285,13 +2434,13 @@ function resetA459NewCharacter(name,job){
 }
 window.jianghuGame = {
  setVisualSex(sex){a459VisualSex=sex==='女'?'女':'男';},
- pauseHunting(reason){stopAutoHunt(reason);huntPanel=false;},
+ pauseHunting(reason){stopAutoHunt(reason);cancelPlayerAttack();rapidBurst=null;huntPanel=false;},
  resetNewCharacter(name,job){offlineRecord=null;offlineNotice="";offlineConfirm=false;challengeRun=null;challengePanel=false;challengeNotice="";realmDifficulty=0;realmTraining=restoreRealmTraining();huntSettings=restoreHuntSettings();lastHunt=null;resetA459NewCharacter(name,job);},
  startRendering() { fit(); requestAnimationFrame(loop); },
  snapshot() {
   const field=challengeRun?.field;
   return {
-  playerName,playerJob,realmTraining:{...realmTraining},huntSettings:{...huntSettings},lastHunt:lastHunt?{...lastHunt}:null,offlineRecord:offlineRecord?{...offlineRecord}:null,player:{x:field?.x??p.x,y:field?.y??p.y,hp:p.hp,max:p.max,face:p.face,speed:p.speed},
+  playerName,playerJob,visitedAreas:[...visitedWorldAreas],realmTraining:{...realmTraining},huntSettings:{...huntSettings},lastHunt:lastHunt?{...lastHunt}:null,offlineRecord:offlineRecord?{...offlineRecord}:null,player:{x:field?.x??p.x,y:field?.y??p.y,hp:p.hp,max:p.max,face:p.face,speed:p.speed},
   level,exp,stats,statPoints,martialPoints,inventory,equipped,gear:{...gear},itemQuality:JSON.parse(JSON.stringify(itemQuality)),itemInstances:{...itemInstances},nextItemId,
   swordPath,bowPath,spearPath,lightPath,martialGrowth,
   equippedSword,equippedBow,equippedSpear,equippedLight,martialTab,secondarySkill,
@@ -2311,6 +2460,7 @@ window.jianghuGame = {
   return index < 0 ? null : index + 1;
  },
  restore(save) {
+  cancelPlayerAttack();
   offlineRecord=restoreOfflineRecord(save.offlineRecord,save.mapId);offlineNotice="";offlineConfirm=false;
   challengeRun=null;challengePanel=false;challengeNotice="";
   stopAutoHunt("重新載入");realmDifficulty=0;realmTraining=restoreRealmTraining(save.realmTraining);huntPanel=false;huntNotice="";huntSettings=restoreHuntSettings(save.huntSettings);lastHunt=restoreHuntReport(save.lastHunt);
@@ -2319,6 +2469,7 @@ window.jianghuGame = {
    inventory,equipped,swordPath,bowPath,spearPath,lightPath,
    equippedSword,equippedBow,equippedSpear,equippedLight,martialTab,
    mapId,stage,score,enemies,loot,win,gameOver,bossSpawned,bossDefeated}=save);
+  resetEnemyAttacks(enemies);
   secondarySkill=save.secondarySkill===secondaryConfig().key&&isLearnedMartial(save.secondarySkill)?save.secondarySkill:null;secondaryCD=0;
   sectId=restoreSect(save.sectId,playerJob);sectArt=restoreSectArt(save.sectArt,sectId);sectContribution=restoreContribution(save.sectContribution,sectId);sectTrial=restoreTrial(save.sectTrial,sectId);highTrial=null;sectRedeemed=!!sectId&&save.sectRedeemed===true;sectOpen=false;questStates=restoreQuests(save.questStates);bountyLastDay=typeof save.bountyLastDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(save.bountyLastDay)?save.bountyLastDay:'';bountyReputation=Number.isSafeInteger(save.bountyReputation)?Math.max(0,Math.min(999999,save.bountyReputation)):0;questOpen=false;questNPC=null;silver=safeSilver(save.silver);openedChests=restoreChests(save.openedChests);chestNoticeT=0;potions=restorePotions(save.potions);potionCD=Number.isFinite(save.potionCD)?Math.max(0,Math.min(3,save.potionCD)):0;shopOpen=false;shopPending=null;regionStates=restoreRegions(save.regionStates);groundDrops=validRegionDrops(save.groundDrops);if(isHuntingMap(mapId)&&!enemies.length)enemies=makeHuntingArea(mapId);ensureFieldBoss(mapId,enemies);bagTab='gear';bagSelected=null;bagOpen=statsOpen=martialOpen=false;combatMenuExpanded=false;worldMapOpen=false;trackedQuestId=mapQuestReturn=null;npcDialogue=null;bagNotice='';resetJoy();projectiles=[];fx=[];rapidBurst=null;wolfDash=null;classDodgeMove=null;playerHurtT=0;Object.assign(p,save.player);p.attT=p.dodgeT=0;skillCD=sweepCD=invuln=combo=comboT=comboPop=shake=flash=0;restoreInventory(save);enhancement=restoreEnhancement(save.enhancement);forgeOre=Number.isSafeInteger(save.forgeOre)?Math.max(0,Math.min(999,save.forgeOre)):0;pendingDiscard=null;if(loot&&!loot.picked&&validQuality(loot.quality)){loot={...loot,name:namedDrop(loot.name,Math.max(itemData[loot.name]?.tier||0,loot.quality.tier))};loot.quality={...loot.quality,tier:itemData[loot.name]?.tier||0}}bagPage=0;
   for(const key of Object.keys(martialGrowth)) {
@@ -2328,6 +2479,7 @@ window.jianghuGame = {
    typeof save.firstCommissionEligible==='boolean'?save.firstCommissionEligible:
    !questStates.pineRegion&&mapId<7&&![7,8,9,10].some(id=>Object.hasOwn(regionStates,id))
   );
+  visitedWorldAreas=restoreWorldExploration(save.visitedAreas);waystationPanel=false;waystationNotice='';
   highTrial=restoreHighTrial(save.highTrial);
   refreshDailyQuests();
   normalizeEquippedWeapon();

@@ -16,6 +16,7 @@ async function run(){
    });
    try{
     const page=await context.newPage();
+    const soakSeconds=Number(process.env.GAME_TEST_SOAK_SECONDS||0);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(new URL('a4-59-playtest.html',base).href);
@@ -234,13 +235,12 @@ async function run(){
      assert.ok(endurance.score>80,'multiple kills confirm hunting respawn');
      assert.ok(endurance.loot<=24&&endurance.effects<80&&endurance.projectiles<50);
      console.log('15-minute accelerated hunting fixture',endurance);
-     const soakSeconds=Number(process.env.GAME_TEST_SOAK_SECONDS||0);
      if(soakSeconds){
       const cdp=await context.newCDPSession(page);
       await cdp.send('Performance.enable');
       const sample=async()=>{
        const metrics=Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(metric=>[metric.name,metric.value]));
-       return {heap:metrics.JSHeapUsedSize,nodes:metrics.Nodes,live:await check('[groundDrops.length,fx.length,projectiles.length,score]')};
+       return {heap:metrics.JSHeapUsedSize,nodes:metrics.Nodes,listeners:metrics.JSEventListeners,live:await check('[groundDrops.length,fx.length,projectiles.length,score]')};
       };
       const start=await sample();
       await page.waitForTimeout(soakSeconds*1000);
@@ -248,6 +248,7 @@ async function run(){
       assert.ok(await check('huntSession'));
       assert.ok(end.live[3]>start.live[3]);
       assert.ok(end.live[0]<=24&&end.live[1]<80&&end.live[2]<50);
+      assert.ok(end.listeners<=start.listeners);
       assert.ok(end.nodes<=start.nodes+20,"DOM node count stays bounded after garbage collection");
       console.log('foreground Chromium soak',soakSeconds,{start,end});
      }
@@ -303,6 +304,7 @@ async function run(){
        target.hp=1;target.down=60;target.x=p.x+50;target.y=p.y;
        p.face=1;Math.randomBeforePass=Math.random;Math.random=()=>.079;`);
      await tap(1100,570);
+     await page.waitForFunction(()=>questStates.starPass?.bossDone===true);
      await check('Math.random=Math.randomBeforePass');
      assert.equal(await check('questStates.starPass.bossDone'),true);
      assert.equal(await check('groundDrops.some(drop=>drop.name==="落星玄符")'),true);

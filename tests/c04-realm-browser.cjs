@@ -25,14 +25,14 @@ async function run(){
     await page.touchscreen.tap(box.x+x*box.width/1280,box.y+y*box.height/720);
    };
    const check=expression=>page.evaluate(expression);
-   await check('enterHuntingMap(10);level=24;p.hp=p.max;');
+   await check('enterHuntingMap(10);level=24;p.max=p.hp=330;');
    await tap(1082,189);
    await tap(770,445);
    assert.match(await check('challengeNotice'),/落星/);
    await check('questStates.starPass={claimed:true};');
    await tap(770,445);
    assert.match(await check('challengeNotice'),/Lv.25/);
-   await check('level=28;window.realRandom=Math.random;Math.random=()=>.01;');
+   await check('level=28;p.max=p.hp=370;window.realRandom=Math.random;Math.random=()=>.01;');
    if(difficulty)await tap(780,366);
    await tap(770,445);
    assert.equal(await check('startAutoHunt()'),false);
@@ -47,6 +47,7 @@ async function run(){
    await tap(1082,189);
    await tap(770,445);
    const defeat=async index=>{
+    await page.waitForFunction(()=>playerHurtT===0);
     await page.evaluate(index=>{
      for(const enemy of enemies)enemy.down=120;
      const target=enemies[index];
@@ -87,7 +88,7 @@ async function run(){
    })()`);
    assert.deepEqual(ring,[true,true,true,true]);
    await defeat(0);
-   await page.waitForFunction(()=>challengeRun.phase==='result');
+   await page.waitForFunction(()=>challengeRun?.phase==='result');
    assert.equal(await check('challengeRun.reward'),difficulty?'秘境玄衣':'霜印佩');
    assert.equal(await check('challengePrize(challengeRun.config,playerJob,()=>challengeRun.config.chance)'),null);
    const before=await check('[silver,exp,forgeOre,nextItemId]');

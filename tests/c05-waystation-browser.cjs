@@ -43,7 +43,11 @@ async function run(){
   await check('p.x=447;p.y=492;p.attT=.1');
   await pineRow();
   assert.match(await check('waystationNotice'),/戰鬥/);
-  await check('p.attT=0;window.hardWrite=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error("station refusal")}');
+  await check('p.attT=0;window.priorPosition={...regionStates[6].enemies[0]};Object.assign(regionStates[6].enemies[0],{x:180,y:525,alert:true});');
+  await pineRow();
+  assert.match(await check('waystationNotice'),/目的驛站附近有敵人/);
+  await check('Object.assign(regionStates[6].enemies[0],window.priorPosition);');
+  await check('window.hardWrite=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error("station refusal")}');
   await pineRow();
   assert.match(await check('waystationNotice'),/已返回原驛站/);
   assert.deepEqual(await check('[mapId,p.x,p.y,worldMapOpen]'),[3,447,492,true]);
@@ -55,10 +59,12 @@ async function run(){
   await page.getByRole('button',{name:'進入江湖',exact:true}).tap();
   assert.deepEqual(await check('[mapId,waystationUnlocked(3),waystationUnlocked(6)]'),[6,true,true]);
   await check('level=14;p.x=210;p.y=410;');
-  assert.equal(await check('startAutoHunt()&&takeWaystation(3)'),false);
+  assert.equal(await check('startAutoHunt()'),true);
+  assert.equal(await check('takeWaystation(3)'),false);
   assert.equal(await check('mapId'),6);
   await check('stopAutoHunt("驗證完成");');
-  assert.equal(await check('startFieldChallenge()&&takeWaystation(3)'),false);
+  assert.equal(await check('startFieldChallenge()'),true);
+  assert.equal(await check('takeWaystation(3)'),false);
   assert.equal(await check('mapId'),6);
   await check('leaveFieldChallenge();p.x=161;p.y=527;');
   await openMap();

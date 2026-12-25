@@ -27,7 +27,7 @@ function worldAreaProgress(id){
  let label=exploredWorldArea(id)?'已探索':'未探索';
  if(state?.claimed)label+='｜委託完成';
  else if(state)label+='｜委託中';
- const areaEnemies=id===mapId?enemies:regionStates[id]?.enemies;
+ const areaEnemies=id===mapId?(challengeRun?.field.enemies??enemies):regionStates[id]?.enemies;
  if(state?.bossDone||areaEnemies?.some(enemy=>enemy.boss&&enemy.hp<=0))label+='｜首領已敗';
  return label;
 }

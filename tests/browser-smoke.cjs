@@ -6,7 +6,7 @@ async function run() {
     executablePath: process.env.GAME_TEST_CHROMIUM || undefined
   });
   const context = await browser.newContext({
-    viewport: {width: 844, height: 390}, isMobile: true, hasTouch: true
+    viewport: {width:Number(process.env.GAME_TEST_WIDTH||844),height:Number(process.env.GAME_TEST_HEIGHT||390)}, isMobile: true, hasTouch: true
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
